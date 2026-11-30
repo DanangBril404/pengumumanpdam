@@ -4591,4 +4591,51 @@ document.querySelector('#lap-unduh')?.addEventListener('click', () => {
   document.querySelector('#download')?.click()
 })
 
+document.querySelector('#lap-unduh-data')?.addEventListener('click', () => {
+  /* Unduh data pengumuman + tatanan sebagai berkas JSON. */
+  const sekarang = new Date()
+  const dua = (n) => String(n).padStart(2, '0')
+  const cap = sekarang.getFullYear() + dua(sekarang.getMonth() + 1) + dua(sekarang.getDate()) + '-' +
+    dua(sekarang.getHours()) + dua(sekarang.getMinutes())
+  const media = photos.map((item, index) => {
+    if (!item) return null
+    if (item.tagName === 'VIDEO') return { jenis: 'video', nama: namaMediaLap[index] || '', sumber: null }
+    return { jenis: 'foto', nama: namaMediaLap[index] || '', sumber: item.src }
+  })
+  const isi = {
+    aplikasi: 'Kabar Air Studio',
+    dibuat: sekarang.toISOString(),
+    data: fields(),
+    tampilan: {
+      template,
+      posterSize,
+      posterWidth,
+      posterHeight,
+      posterHeightAuto: form.elements.posterHeightAuto ? form.elements.posterHeightAuto.checked : null,
+      photoLayout: form.elements.photoLayout.value,
+      magnetEnabled,
+      baseColor,
+      warnaBanner,
+      gradasiMode,
+      gradasiAtas,
+      gradasiBawah,
+      fonts,
+      decorationLayers,
+      hiddenLayers: [...hiddenLayers],
+      posisiBlok: blockPositions
+    },
+    media
+  }
+  const blob = new Blob([JSON.stringify(isi, null, 2)], { type: 'application/json' })
+  const tautan = document.createElement('a')
+  tautan.href = URL.createObjectURL(blob)
+  tautan.download = 'pengumuman-' + cap + '.json'
+  document.body.append(tautan)
+  tautan.click()
+  tautan.remove()
+  setTimeout(() => URL.revokeObjectURL(tautan.href), 4000)
+  const status = document.querySelector('#status')
+  if (status) status.textContent = 'Data pengumuman diunduh sebagai ' + tautan.download
+})
+
 if (modeLapangan) aturModeLapangan(true)
