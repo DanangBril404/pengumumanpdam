@@ -386,6 +386,17 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 
 .banner-mode-row{display:flex;gap:6px;flex-wrap:wrap}
 .banner-mode-row .chip{flex:0 0 auto}
+
+.lap-ukuran{display:grid;gap:8px}
+.lap-ukuran-btn{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid #cfe4f2;
+  border-radius:14px;background:#fff;text-align:left;color:var(--ink)}
+.lap-ukuran-btn .lap-ukuran-ikon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;
+  background:#eaf6fd;color:#0b4d7a;font-size:19px;line-height:1;flex:0 0 auto}
+.lap-ukuran-btn strong{display:block;font-size:14px}
+.lap-ukuran-btn em{display:block;font-style:normal;font-size:11.5px;color:var(--muted);font-weight:600}
+.lap-ukuran-btn[aria-pressed="true"]{border-color:#0b4d7a;background:var(--grad-blue);color:#fff}
+.lap-ukuran-btn[aria-pressed="true"] .lap-ukuran-ikon{background:#ffffff2e;color:#fff}
+.lap-ukuran-btn[aria-pressed="true"] em{color:#dff2ff}
 </style>
 </head>
 <body>
@@ -556,6 +567,15 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 <div class="lap-aksi"><button class="btn" id="lap-kembali-3" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-3" type="button">Lanjut</button></div>
 <input id="lap-file" class="lap-file" type="file" accept="image/*,video/*" aria-hidden="true" tabindex="-1">
 </section>
+<section class="lap-panel" id="lap-5" hidden>
+<h2>Ukuran Desain</h2>
+<div class="lap-ukuran" id="lap-ukuran">
+<button class="lap-ukuran-btn" type="button" data-ukuran="portrait" aria-pressed="false"><span class="lap-ukuran-ikon">▯</span><span><strong>Potrait</strong><em>1080 × 1350</em></span></button>
+<button class="lap-ukuran-btn" type="button" data-ukuran="square" aria-pressed="false"><span class="lap-ukuran-ikon">◻</span><span><strong>Persegi</strong><em>1080 × 1080</em></span></button>
+<button class="lap-ukuran-btn" type="button" data-ukuran="story" aria-pressed="false"><span class="lap-ukuran-ikon">▮</span><span><strong>Story</strong><em>1080 × 1920</em></span></button>
+</div>
+<div class="lap-aksi"><button class="btn" id="lap-kembali-ukuran" type="button">Kembali</button><button class="btn primary" id="lap-finish" type="button">Finish</button></div>
+</section>
 <section class="lap-panel" id="lap-4" hidden>
 <h2>Desain poster</h2>
 <p class="lap-teks">Pilih template di bawah poster, lalu unduh.</p>
@@ -563,4 +583,4 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi lap-aksi-kecil"><button class="btn btn-kecil" id="lap-ubah-data" type="button">Ubah data</button><button class="btn btn-kecil" id="lap-unduh-data" type="button">Unduh data</button><button class="btn btn-kecil primary" id="lap-unduh" type="button">Unduh PNG</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202p"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202r"></script></body></html>

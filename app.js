@@ -4166,7 +4166,7 @@ function lapPindahPoster(keLapangan) {
 function lapTampilkan(n) {
   lapLangkah = n
   /* Langkah 4 = poster penuh: overlay ditutup, poster dipindah ke panggung khusus + bar tatanan. */
-  for (const nomor of [1, 2, 3, 4]) {
+  for (const nomor of [1, 2, 3, 5, 4]) {
     const panel = lapPanel(nomor)
     if (panel) panel.hidden = nomor !== n || n === 4
   }
@@ -4470,20 +4470,23 @@ async function lapUnggah(file, slot) {
 /* Langkah 4: deretan tatanan tersimpan sesuai jumlah media (0 / 1 / 2), 7 per halaman + > */
 function daftarTatananLapangan() {
   const media = Number(form.elements.photoLayout.value) || 0
-  return savedLayouts.filter(item => Number(item.photos || 0) === media)
+  const cocok = savedLayouts.filter(item => Number(item.photos || 0) === media)
+  /* Bila belum ada tatanan untuk jumlah media ini, tampilkan semua tatanan tersimpan
+     supaya tombol nomor tetap bisa dipakai. */
+  return { daftar: cocok.length ? cocok : savedLayouts, semua: !cocok.length && savedLayouts.length > 0 }
 }
 
 function bangunTemplateLapangan() {
   if (!lapTemplateEl) return
   lapTemplateEl.replaceChildren()
   const media = Number(form.elements.photoLayout.value) || 0
+  const pilihan = daftarTatananLapangan()
+  const daftar = pilihan.daftar
   const label = document.querySelector('#lap-bar-label')
   if (label) {
-    label.textContent = media
-      ? 'Tatanan tersimpan · ' + media + ' media'
-      : 'Tatanan tersimpan · tanpa media'
+    const dasar = media ? 'Tatanan tersimpan · ' + media + ' media' : 'Tatanan tersimpan · tanpa media'
+    label.textContent = pilihan.semua ? dasar + ' (semua tatanan)' : dasar
   }
-  const daftar = daftarTatananLapangan()
   if (!daftar.length) {
     const kosong = document.createElement('span')
     kosong.className = 'lap-kosong'
@@ -4655,6 +4658,36 @@ document.querySelector('#lap-lanjut-3')?.addEventListener('click', () => {
     }
   }
   lapPesan('')
+  lapBangunUkuran()
+  lapTampilkan(5)
+})
+
+/* ---- Popup Ukuran Desain (Potrait / Persegi / Story) + Finish ---- */
+function lapBangunUkuran() {
+  for (const tombol of document.querySelectorAll('#lap-ukuran [data-ukuran]')) {
+    const ukuran = tombol.dataset.ukuran
+    tombol.setAttribute('aria-pressed', String(ukuran === posterSize))
+    const preset = sizePresets[ukuran]
+    const ket = tombol.querySelector('em')
+    if (ket && preset) {
+      const tinggi = preset.height === undefined ? 'otomatis' : preset.height + ' px'
+      ket.textContent = (preset.width || 1080) + ' × ' + tinggi
+    }
+  }
+}
+
+for (const tombol of document.querySelectorAll('#lap-ukuran [data-ukuran]')) {
+  tombol.addEventListener('click', () => {
+    setPosterSize(tombol.dataset.ukuran)
+    lapBangunUkuran()
+    render()
+    save()
+  })
+}
+
+document.querySelector('#lap-kembali-ukuran')?.addEventListener('click', () => lapTampilkan(3))
+
+document.querySelector('#lap-finish')?.addEventListener('click', () => {
   lapTampilkan(4)
 })
 
