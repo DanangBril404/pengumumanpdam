@@ -4072,9 +4072,24 @@ function lapPanel(n) {
   return document.querySelector('#lap-' + n)
 }
 
+function lapPindahPoster(keLapangan) {
+  const bungkus = document.querySelector('#poster-wrap')
+  const panggungLap = document.querySelector('#lap-poster')
+  const panggungAsli = document.querySelector('.stage')
+  if (!bungkus || !panggungLap || !panggungAsli) return
+  if (keLapangan) {
+    if (bungkus.parentElement !== panggungLap) panggungLap.append(bungkus)
+    panggungLap.hidden = false
+  } else {
+    if (bungkus.parentElement !== panggungAsli) panggungAsli.append(bungkus)
+    panggungLap.hidden = true
+    if (typeof tampilkanPoster === 'function') tampilkanPoster()
+  }
+}
+
 function lapTampilkan(n) {
   lapLangkah = n
-  /* Langkah 4 = poster penuh: overlay ditutup, hanya bar template di bawah poster. */
+  /* Langkah 4 = poster penuh: overlay ditutup, poster dipindah ke panggung khusus + bar tatanan. */
   for (const nomor of [1, 2, 3, 4]) {
     const panel = lapPanel(nomor)
     if (panel) panel.hidden = nomor !== n || n === 4
@@ -4082,8 +4097,11 @@ function lapTampilkan(n) {
   if (lapanganEl) lapanganEl.hidden = !(modeLapangan && n !== 4)
   if (lapBarEl) lapBarEl.hidden = !(modeLapangan && n === 4)
   if (n === 4) {
+    lapPindahPoster(true)
     render()
     bangunTemplateLapangan()
+  } else {
+    lapPindahPoster(false)
   }
 }
 
@@ -4448,6 +4466,8 @@ function aturModeLapangan(aktif) {
     bangunPilihanLapangan()
     lapTampilkan(1)
     render()
+  } else {
+    lapPindahPoster(false)
   }
 }
 

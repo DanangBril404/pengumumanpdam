@@ -356,6 +356,29 @@ body.mode-lapangan{padding-bottom:96px}
 
 .lap-bar-label{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#0b4d7a}
 .lap-template .lap-kosong{font-size:12px;color:var(--muted);padding:8px 2px}
+
+/* Mode lapangan: poster penuh, ukuran diatur CSS (tidak bergantung hitungan JS desktop) */
+body.mode-lapangan main{max-width:none!important;width:100%!important;padding-inline:0!important}
+body.mode-lapangan .grid{width:100%!important;max-width:100%!important;overflow-x:hidden}
+body.mode-lapangan .panel.preview{position:static!important;display:block!important;width:100%!important;
+  height:auto!important;max-height:none!important;border-radius:0!important;overflow:visible!important}
+body.mode-lapangan .preview-workspace{display:block!important;width:100%!important;min-height:0!important;overflow:visible!important}
+body.mode-lapangan .stage{display:flex!important;align-items:flex-start;justify-content:center;width:100%!important;
+  height:auto!important;min-height:0!important;padding:8px!important;overflow:visible!important}
+body.mode-lapangan .poster-wrap{width:auto!important;max-width:100%!important;visibility:visible!important;margin:0 auto}
+body.mode-lapangan .poster-wrap canvas{width:auto!important;height:auto!important;max-width:100%!important;
+  max-height:calc(100vh - 190px);border-radius:6px}
+body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapangan .poster-resize{display:none!important}
+
+/* Panggung poster khusus mode lapangan: bebas dari tata letak desktop */
+#lap-poster{display:flex;align-items:flex-start;justify-content:center;padding:8px 8px 12px;
+  width:100%;max-width:100vw;overflow-x:hidden;
+  min-height:calc(100vh - 74px);background:linear-gradient(180deg,#062a47,#0b4d7a)}
+#lap-poster[hidden]{display:none}
+#lap-poster .poster-wrap{width:100%!important;max-width:100%!important;margin:0 auto;box-shadow:0 14px 34px #00000055}
+#lap-poster .poster-wrap canvas{display:block;width:100%!important;height:auto!important;
+  max-height:calc(100vh - 210px);object-fit:contain;border-radius:6px}
+#lap-poster .poster-handle,#lap-poster .poster-resize,#lap-poster .snap-guide{display:none!important}
 </style>
 </head>
 <body>
@@ -477,7 +500,7 @@ body.mode-lapangan{padding-bottom:96px}
 <div class="row"><label><span class="sr">Nama tata letak</span><input id="layout-name" maxlength="70" placeholder="Nama tata letak"></label><button class="btn" id="save-layout" type="button">Simpan posisi</button></div>
 <div class="row"><label><span class="sr">Pilih tata letak tersimpan</span><select id="saved-layouts"><option value="">Pilih tata letak</option></select></label><button class="btn" id="apply-layout" type="button" disabled>Pakai</button></div>
 <p class="media-status" id="layout-status" role="status" hidden></p>
-</div></details></div><div class="preset-layouts"><span class="preset-layouts-label">Tatanan</span><div class="preset-layout-list" id="preset-layout-list"></div><button class="btn" id="save-preset-layout" type="button" title="Simpan tatanan untuk ukuran & jumlah media saat ini">＋ Simpan tatanan</button><details class="tatanan-menu" id="tatanan-menu"><summary class="btn icon-btn" title="Setelan tatanan — hapus" aria-label="Setelan tatanan">⚙</summary><div class="tatanan-panel" id="tatanan-panel"></div></details><p class="media-status" id="preset-layout-status" role="status" hidden></p></div><div class="preview-workspace"><div class="stage"><div class="poster-wrap" id="poster-wrap"><canvas width="1080" height="1080" id="poster" role="img" aria-label="Pratinjau pengumuman aliran air"></canvas><i class="snap-guide" id="snap-x" aria-hidden="true" hidden></i><i class="snap-guide" id="snap-y" aria-hidden="true" hidden></i><button id="photo-drag" type="button" aria-label="Pindahkan media dokumentasi 1 dengan menarik atau tombol panah" hidden></button>
+</div></details></div></div><div class="preset-layouts"><span class="preset-layouts-label">Tatanan</span><div class="preset-layout-list" id="preset-layout-list"></div><button class="btn" id="save-preset-layout" type="button" title="Simpan tatanan untuk ukuran & jumlah media saat ini">＋ Simpan tatanan</button><details class="tatanan-menu" id="tatanan-menu"><summary class="btn icon-btn" title="Setelan tatanan — hapus" aria-label="Setelan tatanan">⚙</summary><div class="tatanan-panel" id="tatanan-panel"></div></details><p class="media-status" id="preset-layout-status" role="status" hidden></p></div><div class="preview-workspace"><div class="stage"><div class="poster-wrap" id="poster-wrap"><canvas width="1080" height="1080" id="poster" role="img" aria-label="Pratinjau pengumuman aliran air"></canvas><i class="snap-guide" id="snap-x" aria-hidden="true" hidden></i><i class="snap-guide" id="snap-y" aria-hidden="true" hidden></i><button id="photo-drag" type="button" aria-label="Pindahkan media dokumentasi 1 dengan menarik atau tombol panah" hidden></button>
 <button id="photo-drag-2" type="button" aria-label="Pindahkan media dokumentasi 2 dengan menarik atau tombol panah" hidden></button>
 <button id="banner-drag" type="button" aria-label="Geser foto banner dengan menarik atau tombol panah" hidden></button></div></div><aside class="layer-panel" aria-label="Layer poster"><h3>Layer</h3><div class="layer-list" id="layer-list"></div></aside></div>
 <div class="layer-size-tools" id="layer-size-tools"><span class="layer-size-name" id="layer-size-name">Ukuran kotak aset terpilih</span><span class="layer-size-drag-hint">Tarik bulatan kecil di sudut kanan-bawah kotak aset pada pratinjau untuk membesarkan/mengecilkan.</span><button class="btn icon-btn" id="reset-layer-size" type="button" title="Kembalikan ukuran kotak ke 100%" aria-label="Kembalikan ukuran kotak ke 100%">⟲</button><div class="font-tools" id="font-tools"><span class="layer-size-name">Huruf &amp; outline</span><label class="size-field"><span>Ukuran <output id="layer-font-value" for="layer-font-size">100%</output></span><input id="layer-font-size" type="range" min="70" max="150" step="5" value="100" aria-label="Ukuran huruf aset terpilih"></label><label class="size-field color-field"><span>Warna huruf</span><input id="layer-font-color" type="color" value="#ffffff" aria-label="Warna huruf aset terpilih"></label><button class="btn icon-btn" id="reset-font-color" type="button" title="Kembalikan warna huruf asli" aria-label="Kembalikan warna huruf asli">↺</button><label class="size-field color-field" id="box-color-field"><span>Warna kotak</span><input id="layer-box-color" type="color" value="#ffffff" aria-label="Warna kotak atau tabel aset terpilih"></label><button class="btn icon-btn" id="reset-box-color" type="button" title="Kembalikan warna kotak asli" aria-label="Kembalikan warna kotak asli">↺</button><label class="motion-outline"><input id="layer-outline" type="checkbox">Outline</label><label class="size-field color-field"><span>Warna outline</span><input id="layer-outline-color" type="color" value="#0b2943" aria-label="Warna outline"></label><label class="size-field"><span>Tebal <output id="layer-outline-value" for="layer-outline-width">2</output></span><input id="layer-outline-width" type="range" min="1" max="6" step="1" value="2" aria-label="Tebal outline"></label></div><p class="hint" id="layer-size-hint">Pilih aset di panel Layer. Lebar/Tinggi hanya mengubah kotak aset — huruf dan ukurannya tetap.</p></div>
@@ -486,6 +509,7 @@ body.mode-lapangan{padding-bottom:96px}
 <footer id="status" role="status">Data awal adalah contoh. Periksa penyebab, jadwal, dan wilayah terdampak sebelum dibagikan.</footer>
 </main>
 <div class="modal-backdrop" id="social-backdrop" hidden><div class="modal" id="social-dialog" role="dialog" aria-modal="true" aria-labelledby="social-dialog-title"><div class="modal-head"><h2 id="social-dialog-title">Sosial media</h2><button class="btn icon-btn" id="close-social-dialog" type="button" aria-label="Tutup">✕</button></div><div class="modal-body"><div class="social-layout"><div class="social-pane"><h3>Tampilan di poster</h3><p class="hint">Centang yang ditampilkan, tarik untuk mengubah urutan gelembung.</p><div class="social-list" id="social-list"></div><label class="size-field"><span>Ukuran huruf <output id="social-font-value" for="social-font-size">100%</output></span><input id="social-font-size" type="range" min="70" max="150" step="5" value="100" aria-label="Ukuran huruf media sosial"></label><p class="hint">Besar/kecil kotak: tarik bulatan di sudut kanan-bawah gelembung Media sosial pada pratinjau.</p></div><div class="social-pane"><h3>Akun</h3><p class="hint">Tulis sendiri teks tiap akun (ketikan manual).</p><div class="social-accounts" id="social-accounts"></div></div></div><div class="modal-actions"><button class="btn" id="social-reset" type="button">Kembalikan bawaan</button><button class="btn primary" id="social-done" type="button">Selesai</button></div></div></div></div><div class="font-menu" id="font-menu" role="menu" aria-label="Pilih font" hidden></div>
+<div id="lap-poster" hidden></div>
 <div id="lapangan" class="lapangan" hidden>
 <section class="lap-panel" id="lap-1">
 <h2>Pengumuman lapangan</h2>
@@ -525,4 +549,4 @@ body.mode-lapangan{padding-bottom:96px}
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi"><button class="btn" id="lap-ubah-data" type="button">Ubah data</button><button class="btn primary" id="lap-unduh" type="button">Unduh PNG</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202h"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202l"></script></body></html>
