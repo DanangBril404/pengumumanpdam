@@ -13,27 +13,94 @@ for (const item of daftarAkordion) {
     setTimeout(() => { if (item.open) tutupAkordionLain(item) }, 0)
   })
 }
-function bukaAkordionElemen(elemen) {
-  const bagian = elemen && elemen.closest ? elemen.closest('details.acc') : null
-  if (!bagian) return
-  if (!bagian.open) bagian.open = true
-  for (const lain of daftarAkordion) if (lain !== bagian && lain.open) lain.open = false
+/* ---------- Detail pengumuman: POPUP mengambang di kanan, bisa digeser ---------- */
+const gridUtama = document.querySelector('.grid')
+const panelDetailEl = document.querySelector('#panel-detail')
+const tabDetail = document.querySelector('#detail-tabs')
+const tombolDetail = document.querySelector('#toggle-detail')
+
+/* Aset mana menampilkan bagian mana. */
+const bagianAset = {
+  logo: 'template', title: 'jenis', extra: 'jenis', banner: 'jenis', agency: 'jenis',
+  cause: 'penyebab', areas: 'penyebab', schedule: 'mulai', advice: 'imbauan',
+  socials: 'sosial', photos: 'media'
 }
 
-/* ---------- Panel "Detail pengumuman": disembunyikan di awal, muncul saat aset dipilih ---------- */
-const gridUtama = document.querySelector('.grid')
-const tombolDetail = document.querySelector('#toggle-detail')
+/* Hanya satu bagian yang tampil; chips di kepala popup untuk berpindah bagian. */
+function bukaBagian(kunci) {
+  const aktif = daftarAkordion.find(item => item.dataset.acc === kunci) || daftarAkordion[0]
+  if (!aktif) return
+  for (const item of daftarAkordion) {
+    const ini = item === aktif
+    item.hidden = !ini
+    item.open = ini
+  }
+  if (tabDetail) {
+    for (const chip of tabDetail.children) chip.setAttribute('aria-pressed', String(chip.dataset.acc === aktif.dataset.acc))
+  }
+  const isi = panelDetailEl && panelDetailEl.querySelector('form')
+  if (isi) isi.scrollTop = 0
+}
+
+function bangunTabDetail() {
+  if (!tabDetail) return
+  tabDetail.replaceChildren()
+  for (const item of daftarAkordion) {
+    const judul = item.querySelector('summary span')
+    const chip = document.createElement('button')
+    chip.type = 'button'
+    chip.className = 'chip'
+    chip.dataset.acc = item.dataset.acc
+    chip.textContent = (judul ? judul.textContent : item.dataset.acc).replace(/^\s*\d+\.\s*/, '')
+    chip.addEventListener('click', () => bukaBagian(item.dataset.acc))
+    tabDetail.append(chip)
+  }
+}
+
+function bukaAkordionElemen(elemen) {
+  const bagian = elemen && elemen.closest ? elemen.closest('details.acc') : null
+  if (bagian) bukaBagian(bagian.dataset.acc)
+}
+
 function aturPanelDetail(buka) {
   const state = !!buka
   gridUtama.classList.toggle('detail-terbuka', state)
   tombolDetail?.setAttribute('aria-expanded', String(state))
   if (tombolDetail) tombolDetail.textContent = state ? '☰ Sembunyikan' : '☰ Detail'
-  /* Kotak pratinjau berubah setelah panel muncul/hilang — poster dihitung ulang. */
+  if (state && tabDetail && !tabDetail.children.length) bangunTabDetail()
   requestAnimationFrame(() => render())
   setTimeout(() => render(), 90)
 }
 tombolDetail?.addEventListener('click', () => aturPanelDetail(!gridUtama.classList.contains('detail-terbuka')))
 document.querySelector('#tutup-detail')?.addEventListener('click', () => aturPanelDetail(false))
+
+/* Geser popup lewat kepala panelnya (bisa dipindah agar tidak menutupi aset). */
+;(function pasangGeserDetail() {
+  const kepala = panelDetailEl && panelDetailEl.querySelector('.head')
+  if (!kepala) return
+  let geser = null
+  kepala.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || (event.target.closest && event.target.closest('button'))) return
+    const kotak = panelDetailEl.getBoundingClientRect()
+    panelDetailEl.style.left = kotak.left + 'px'
+    panelDetailEl.style.top = kotak.top + 'px'
+    panelDetailEl.style.right = 'auto'
+    geser = { id: event.pointerId, dx: event.clientX - kotak.left, dy: event.clientY - kotak.top }
+    document.body.classList.add('tarik-detail')
+    try { kepala.setPointerCapture(event.pointerId) } catch {}
+  })
+  kepala.addEventListener('pointermove', event => {
+    if (!geser || event.pointerId !== geser.id) return
+    const lebar = panelDetailEl.offsetWidth
+    const tinggi = panelDetailEl.offsetHeight
+    panelDetailEl.style.left = Math.max(4, Math.min(window.innerWidth - lebar - 4, event.clientX - geser.dx)) + 'px'
+    panelDetailEl.style.top = Math.max(4, Math.min(window.innerHeight - tinggi - 4, event.clientY - geser.dy)) + 'px'
+  })
+  const lepas = () => { geser = null; document.body.classList.remove('tarik-detail') }
+  kepala.addEventListener('pointerup', lepas)
+  kepala.addEventListener('pointercancel', lepas)
+  kepala.addEventListener('lostpointercapture', lepas)
+})()
 /* id unik: crypto.randomUUID() hanya tersedia di secure context (HTTPS/localhost).
    Di akses HTTP biasa (mis. http://192.168.0.20:3003) API itu tidak ada, sehingga
    "Simpan tata letak" gagal tanpa pesan. Fallback di bawah menjaga fitur tetap jalan. */
@@ -2164,6 +2231,9 @@ function pilihAset(id) {
   if (!id) return
   selectedDecorationId = id
   aturPanelDetail(true)
+  /* Bagian popup mengikuti aset yang diklik. */
+  const hiasan = decorationLayers.some(layer => layer.id === id)
+  bukaBagian(hiasan ? 'template' : (bagianAset[id] || 'jenis'))
   showLayerPanel()
   render()
   const baris = [...layerList.children].find(row => row.dataset.id === id)
@@ -2181,7 +2251,6 @@ function pilihAset(id) {
     wadah = document.querySelector('#ornament-gallery')
   }
   if (wadah) {
-    bukaAkordionElemen(wadah)
     wadah.scrollIntoView({ behavior: 'smooth', block: 'center' })
     wadah.classList.add('sorot-kolom')
     setTimeout(() => wadah.classList.remove('sorot-kolom'), 1500)
@@ -3448,6 +3517,8 @@ socialFontSize?.addEventListener('input', () => {
   save()
 })
 
+bangunTabDetail()
+bukaBagian('template')
 showLayerPanel()
 showOrnamentGallery()
 showSavedLayouts()

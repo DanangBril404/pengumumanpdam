@@ -133,13 +133,22 @@ input,textarea,select{padding:7px 9px;font-size:14px}
 .layer-size-tools .size-field span,.layer-size-tools .size-field output{font-size:10px}
 
 /* ===== Pantau desain penuh & menetap; panel detail muncul saat dibutuhkan ===== */
-.grid{grid-template-columns:minmax(0,1fr);gap:14px}
-.grid.detail-terbuka{grid-template-columns:minmax(196px,236px) minmax(0,1fr)}
-.panel-detail{display:none;max-height:calc(100vh - 12px);overflow:auto}
-.grid.detail-terbuka .panel-detail{display:block}
-.panel-detail .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.panel-detail .head h2{font-size:16px}
-.panel-detail .head .btn{padding:3px 7px;font-size:12px}
+.grid{grid-template-columns:minmax(0,1fr);gap:0}
+/* Detail pengumuman = popup mengambang di kanan, boleh menutupi panel Layer, bisa digeser */
+.panel-detail{position:fixed;right:14px;top:64px;z-index:80;width:min(348px,92vw);max-height:min(80vh,760px);display:none;flex-direction:column;overflow:hidden;border-radius:14px;box-shadow:0 22px 60px #081d3e45}
+.grid.detail-terbuka .panel-detail{display:flex}
+.panel-detail .head{display:flex;align-items:center;gap:7px;padding:8px 10px;cursor:grab;user-select:none;background:#f8fafc;touch-action:none}
+.panel-detail .head:active{cursor:grabbing}
+.panel-detail .detail-grip{color:var(--muted);font-size:14px;line-height:1}
+.panel-detail .head h2{font-size:14px;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel-detail .head .btn{padding:2px 6px;font-size:12px}
+.detail-tabs{display:flex;gap:4px;overflow-x:auto;padding:6px 8px;border-bottom:1px solid var(--line);background:#fff}
+.detail-tabs .chip{flex:0 0 auto;padding:3px 8px;font-size:11px}
+.panel-detail form{overflow:auto;padding:8px 10px 12px;gap:8px;flex:1 1 auto;min-height:0;max-height:calc(min(80vh,760px) - 96px)}
+.panel-detail details.acc{margin:0;border:0;border-radius:0;background:transparent}
+.panel-detail details.acc>summary{display:none}
+.panel-detail details.acc>.acc-body{padding:0;gap:8px}
+body.tarik-detail{user-select:none}
 header.topbar{position:sticky;top:0;z-index:30;background:#fff;box-shadow:0 1px 0 var(--line)}.preview{position:sticky;top:56px;height:calc(100vh - 64px);max-height:calc(100vh - 64px);display:grid;grid-template-rows:auto auto auto minmax(220px,1fr) auto auto;overflow:visible}.preview .head{padding:8px 12px}.preview .poster-tools{padding:6px 10px 0;gap:6px}.preview .size-chips .chip{padding:4px 10px;font-size:12px}.preview .preset-layouts{padding:4px 10px 0;gap:6px}.preview .preset-layouts .btn{padding:3px 8px;font-size:11px}.preview .tools{padding:6px 12px}.preview .poster-wrap{max-width:100%}.poster-handle[data-selected="true"]{outline:2px dashed #2f8bff;outline-offset:1px}
 .preview .head{flex:0 0 auto;gap:8px}
 .preview .head h2{font-size:16px}
@@ -162,7 +171,7 @@ header.topbar{position:sticky;top:0;z-index:30;background:#fff;box-shadow:0 1px 
 <header class="topbar"><nav><span class="mark" aria-hidden="true">≈</span><div class="zoom-controls" role="group" aria-label="Zoom pratinjau desain"><button class="btn" id="zoom-out" type="button" aria-label="Perkecil pratinjau">−</button><output id="zoom-value" for="zoom-in zoom-out" aria-live="polite">100%</output><button class="btn" id="zoom-in" type="button" aria-label="Perbesar pratinjau">+</button><button class="btn" id="zoom-reset" type="button" title="Kembali ke ukuran pas">Pas</button></div><span class="size" id="poster-size">1080 × 1080 px</span></nav></header>
 <main>
 <div class="grid">
-<section class="panel panel-detail" id="panel-detail"><div class="head"><h2>Detail pengumuman</h2><button class="btn icon-btn" id="tutup-detail" type="button" aria-label="Sembunyikan panel detail" title="Sembunyikan panel">✕</button></div>
+<section class="panel panel-detail" id="panel-detail" role="dialog" aria-label="Detail pengumuman"><div class="head"><span class="detail-grip" aria-hidden="true">⠿</span><h2>Detail pengumuman</h2><button class="btn icon-btn" id="tutup-detail" type="button" aria-label="Tutup panel detail" title="Tutup panel">✕</button></div><div class="detail-tabs" id="detail-tabs" role="group" aria-label="Pilih bagian detail"></div><form id="editor">
 <form id="editor">
 <details class="acc" data-acc="template" open><summary><span>1. Template poster</span><i class="acc-chev" aria-hidden="true">›</i></summary><div class="acc-body">
 <div class="template-category"><h3>Template Hiasan Poster</h3><div class="ornament-gallery" id="ornament-gallery" role="group" aria-label="Galeri template hiasan"></div></div>
@@ -260,4 +269,4 @@ header.topbar{position:sticky;top:0;z-index:30;background:#fff;box-shadow:0 1px 
 <footer id="status" role="status">Data awal adalah contoh. Periksa penyebab, jadwal, dan wilayah terdampak sebelum dibagikan.</footer>
 </main>
 <div class="modal-backdrop" id="social-backdrop" hidden><div class="modal" id="social-dialog" role="dialog" aria-modal="true" aria-labelledby="social-dialog-title"><div class="modal-head"><h2 id="social-dialog-title">Sosial media</h2><button class="btn icon-btn" id="close-social-dialog" type="button" aria-label="Tutup">✕</button></div><div class="modal-body"><div class="social-layout"><div class="social-pane"><h3>Tampilan di poster</h3><p class="hint">Centang yang ditampilkan, tarik untuk mengubah urutan gelembung.</p><div class="social-list" id="social-list"></div><label class="size-field"><span>Ukuran huruf <output id="social-font-value" for="social-font-size">100%</output></span><input id="social-font-size" type="range" min="70" max="150" step="5" value="100" aria-label="Ukuran huruf media sosial"></label><p class="hint">Besar/kecil kotak: tarik bulatan di sudut kanan-bawah gelembung Media sosial pada pratinjau.</p></div><div class="social-pane"><h3>Akun</h3><p class="hint">Tulis sendiri teks tiap akun (ketikan manual).</p><div class="social-accounts" id="social-accounts"></div></div></div><div class="modal-actions"><button class="btn" id="social-reset" type="button">Kembalikan bawaan</button><button class="btn primary" id="social-done" type="button">Selesai</button></div></div></div></div><div class="font-menu" id="font-menu" role="menu" aria-label="Pilih font" hidden></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201e"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201f"></script></body></html>
