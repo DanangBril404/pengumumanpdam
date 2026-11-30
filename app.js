@@ -4094,11 +4094,15 @@ function lapChip(label, aktif, saatKlik) {
   tombol.textContent = label
   tombol.setAttribute('aria-pressed', String(Boolean(aktif)))
   tombol.addEventListener('click', () => {
+    /* Simpan induk dulu: saatKlik() bisa membangun ulang daftar chip (replaceChildren). */
+    const induk = tombol.parentElement
     saatKlik()
-    for (const saudara of tombol.parentElement.querySelectorAll('.lap-chip')) {
-      if (saudara !== tombol) saudara.setAttribute('aria-pressed', 'false')
+    if (induk && induk.isConnected) {
+      for (const saudara of induk.querySelectorAll('.lap-chip')) {
+        if (saudara !== tombol) saudara.setAttribute('aria-pressed', 'false')
+      }
+      tombol.setAttribute('aria-pressed', 'true')
     }
-    tombol.setAttribute('aria-pressed', 'true')
   })
   return tombol
 }
@@ -4109,6 +4113,135 @@ function setNilai(nama, nilai) {
   isi.value = nilai
   isi.dispatchEvent(new Event('input', { bubbles: true }))
   isi.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+
+/* ---- Aturan waktu: selesai pengerjaan harus setelah mulai pengerjaan ---- */
+function lapDua(n) {
+  return String(n).padStart(2, '0')
+}
+
+function lapTanggalISO(d) {
+  return d.getFullYear() + '-' + lapDua(d.getMonth() + 1) + '-' + lapDua(d.getDate())
+}
+
+function lapGabung(tanggal, jam) {
+  if (!tanggal) return null
+  const bagian = String(jam || '00:00').split(':')
+  const jamAngka = Number(bagian[0]) || 0
+  const menitAngka = Number(bagian[1]) || 0
+  const hasil = new Date(tanggal + 'T' + lapDua(jamAngka) + ':' + lapDua(menitAngka) + ':00')
+  return isNaN(hasil.getTime()) ? null : hasil
+}
+
+function lapMulaiWaktu() {
+  return lapGabung(form.elements.startDate.value, form.elements.startTime.value || '00:00')
+}
+
+function lapSelesaiWaktu() {
+  return lapGabung(form.elements.endDate.value, form.elements.endTime.value || '00:00')
+}
+
+function lapPesanLangkah1(pesan) {
+  const kotak = document.querySelector('#lap-peringatan-1')
+  if (!kotak) return
+  kotak.textContent = pesan
+  kotak.hidden = !pesan
+}
+
+function lapBangunSelesai() {
+  const modeSelesai = document.querySelector('#lap-mode-selesai')
+  const jadwalSelesai = document.querySelector('#lap-selesai-jadwal')
+  const tanggalSelesai = document.querySelector('#lap-tanggal-selesai')
+  const waktuSelesai = document.querySelector('#lap-waktu-selesai')
+  const sampai = form.elements.finishMode.value === 'until'
+  if (jadwalSelesai) jadwalSelesai.hidden = sampai
+  if (modeSelesai) {
+    modeSelesai.replaceChildren()
+    modeSelesai.append(lapChip('Sampai selesai', sampai, () => {
+      setNilai('finishMode', 'until')
+      lapPesanLangkah1('')
+      lapBangunSelesai()
+    }))
+    modeSelesai.append(lapChip('Tanggal & jam', !sampai, () => {
+      setNilai('finishMode', 'scheduled')
+      lapPesanLangkah1('')
+      lapBangunSelesai()
+    }))
+  }
+  if (sampai) return
+
+  const mulai = lapMulaiWaktu()
+  if (mulai) {
+    /* Tanggal selesai tidak boleh mendahului tanggal mulai. */
+    const tanggalSelesaiKini = form.elements.endDate.value
+    const selesaiKini = lapGabung(tanggalSelesaiKini, form.elements.endTime.value || '00:00')
+    if (!tanggalSelesaiKini || !selesaiKini || selesaiKini.getTime() <= mulai.getTime()) {
+      const tanggalMulai = lapTanggalISO(mulai)
+      if (tanggalSelesaiKini !== tanggalMulai) setNilai('endDate', tanggalMulai)
+    }
+  }
+  if (tanggalSelesai) {
+    tanggalSelesai.replaceChildren()
+    const dasar = mulai ? new Date(mulai) : new Date()
+    const labelAwal = ['Tgl mulai', '+1 hari', '+2 hari', '+3 hari']
+    for (let i = 0; i < 4; i++) {
+      const tanggal = new Date(dasar.getFullYear(), dasar.getMonth(), dasar.getDate() + i)
+      const nilai = lapTanggalISO(tanggal)
+      const label = labelAwal[i] + ' · ' + lapDua(tanggal.getDate()) + '/' + lapDua(tanggal.getMonth() + 1)
+      tanggalSelesai.append(lapChip(label, nilai === form.elements.endDate.value, () => {
+        setNilai('finishMode', 'scheduled')
+        setNilai('endDate', nilai)
+        lapPesanLangkah1('')
+        lapBangunSelesai()
+      }))
+    }
+  }
+
+  if (waktuSelesai) {
+    const tanggalSama = mulai && form.elements.endDate.value === form.elements.startDate.value
+    const batas = tanggalSama ? (mulai.getHours() * 60 + mulai.getMinutes()) : -1
+    const nilaiLama = form.elements.endTime.value
+    waktuSelesai.replaceChildren()
+    for (let menit = 0; menit < 24 * 60; menit += 30) {
+      const nilai = lapDua(Math.floor(menit / 60)) + ':' + lapDua(menit % 60)
+      const opsi = new Option(menit <= batas ? nilai + ' (sebelum mulai)' : nilai, nilai)
+      if (menit <= batas) opsi.disabled = true
+      waktuSelesai.add(opsi)
+    }
+    const sah = (nilai) => {
+      if (!nilai) return false
+      const bagian = nilai.split(':').map(Number)
+      return (bagian[0] * 60 + bagian[1]) > batas
+    }
+    if (sah(nilaiLama)) {
+      waktuSelesai.value = nilaiLama
+    } else {
+      let menitAwal = Math.ceil((batas + 1) / 30) * 30
+      if (menitAwal > 23 * 60 + 30) {
+        /* Mulai di 23:30 — selesai otomatis dipindah ke hari berikutnya. */
+        const lanjut = new Date(mulai)
+        lanjut.setDate(lanjut.getDate() + 1)
+        setNilai('endDate', lapTanggalISO(lanjut))
+        setNilai('endTime', '00:30')
+        lapBangunSelesai()
+        return
+      }
+      const cadangan = lapDua(Math.floor(menitAwal / 60)) + ':' + lapDua(menitAwal % 60)
+      waktuSelesai.value = cadangan
+      if (nilaiLama !== cadangan) setNilai('endTime', cadangan)
+    }
+    waktuSelesai.onchange = () => {
+      setNilai('finishMode', 'scheduled')
+      setNilai('endTime', waktuSelesai.value)
+      lapPesanLangkah1('')
+    }
+  }
+}
+
+function lapJamTeks(nilai) {
+  const bagian = String(nilai || '').split(':')
+  return lapDua(Number(bagian[0]) || 0) + ':' + lapDua(Number(bagian[1]) || 0)
 }
 
 function bangunPilihanLapangan() {
@@ -4140,66 +4273,13 @@ function bangunPilihanLapangan() {
     const hari = (tambah) => { const d = new Date(sekarang); d.setDate(d.getDate() + tambah); return iso(d) }
     const aktifTanggal = form.elements.startDate.value
     for (const [label, nilai] of [['Hari ini', hari(0)], ['Besok', hari(1)], ['Lusa', hari(2)]]) {
-      tanggal.append(lapChip(label, aktifTanggal === nilai, () => setNilai('startDate', nilai)))
-    }
-  }
-  /* 4. Selesai pengerjaan: sampai selesai atau tanggal + jam */
-  const modeSelesai = document.querySelector('#lap-mode-selesai')
-  const jadwalSelesai = document.querySelector('#lap-selesai-jadwal')
-  const tanggalSelesai = document.querySelector('#lap-tanggal-selesai')
-  const waktuSelesai = document.querySelector('#lap-waktu-selesai')
-  const sinkronSelesai = () => {
-    const sampai = form.elements.finishMode.value === 'until'
-    if (jadwalSelesai) jadwalSelesai.hidden = sampai
-  }
-  if (modeSelesai) {
-    modeSelesai.replaceChildren()
-    const sampaiSekarang = form.elements.finishMode.value === 'until'
-    modeSelesai.append(lapChip('Sampai selesai', sampaiSekarang, () => {
-      setNilai('finishMode', 'until')
-      sinkronSelesai()
-    }))
-    modeSelesai.append(lapChip('Tanggal & jam', !sampaiSekarang, () => {
-      setNilai('finishMode', 'scheduled')
-      sinkronSelesai()
-    }))
-  }
-  if (tanggalSelesai) {
-    tanggalSelesai.replaceChildren()
-    const sekarangSelesai = new Date()
-    const iso = (d) => d.toISOString().slice(0, 10)
-    const hari = (tambah) => { const d = new Date(sekarangSelesai); d.setDate(d.getDate() + tambah); return iso(d) }
-    const aktifSelesai = form.elements.endDate.value
-    for (const [label, nilai] of [['Hari ini', hari(0)], ['Besok', hari(1)], ['Lusa', hari(2)]]) {
-      tanggalSelesai.append(lapChip(label, aktifSelesai === nilai, () => {
-        setNilai('finishMode', 'scheduled')
-        setNilai('endDate', nilai)
-        sinkronSelesai()
-        if (modeSelesai) {
-          for (const tombol of modeSelesai.querySelectorAll('.lap-chip')) {
-            tombol.setAttribute('aria-pressed', String(tombol.textContent === 'Tanggal & jam'))
-          }
-        }
+      tanggal.append(lapChip(label, aktifTanggal === nilai, () => {
+        setNilai('startDate', nilai)
+        lapPesanLangkah1('')
+        lapBangunSelesai()
       }))
     }
   }
-  if (waktuSelesai) {
-    if (!waktuSelesai.options.length) {
-      for (let jam = 0; jam < 24; jam++) {
-        for (const menit of ['00', '30']) {
-          const nilai = String(jam).padStart(2, '0') + ':' + menit
-          waktuSelesai.add(new Option(nilai, nilai))
-        }
-      }
-    }
-    if (form.elements.endTime.value) waktuSelesai.value = form.elements.endTime.value
-    waktuSelesai.onchange = () => {
-      setNilai('finishMode', 'scheduled')
-      setNilai('endTime', waktuSelesai.value)
-      sinkronSelesai()
-    }
-  }
-  sinkronSelesai()
 
   const waktu = document.querySelector('#lap-waktu')
   if (waktu) {
@@ -4212,8 +4292,15 @@ function bangunPilihanLapangan() {
       }
     }
     if (form.elements.startTime.value) waktu.value = form.elements.startTime.value
-    waktu.onchange = () => setNilai('startTime', waktu.value)
+    waktu.onchange = () => {
+      setNilai('startTime', waktu.value)
+      lapPesanLangkah1('')
+      lapBangunSelesai()
+    }
   }
+  /* 4. Selesai pengerjaan: sampai selesai atau tanggal + jam (tidak boleh sebelum mulai) */
+  lapBangunSelesai()
+  lapPesanLangkah1('')
 }
 
 /* Langkah 2: imbauan */
@@ -4367,6 +4454,28 @@ function aturModeLapangan(aktif) {
 modeFieldBtn?.addEventListener('click', () => aturModeLapangan(!modeLapangan))
 
 document.querySelector('#lap-lanjut-1')?.addEventListener('click', () => {
+  if (!form.elements.startDate.value || !form.elements.startTime.value) {
+    lapPesanLangkah1('Lengkapi tanggal dan jam mulai pengerjaan dulu.')
+    return
+  }
+  const mulai = lapMulaiWaktu()
+  if (form.elements.finishMode.value !== 'until') {
+    if (!form.elements.endDate.value || !form.elements.endTime.value) {
+      lapPesanLangkah1('Lengkapi tanggal dan jam selesai pengerjaan.')
+      return
+    }
+    const selesai = lapSelesaiWaktu()
+    if (!selesai || !mulai) {
+      lapPesanLangkah1('Tanggal/jam pengerjaan belum sah. Periksa kembali.')
+      return
+    }
+    if (selesai.getTime() <= mulai.getTime()) {
+      lapPesanLangkah1('Selesai pengerjaan harus setelah mulai pengerjaan (' +
+        lapJamTeks(form.elements.startTime.value) + '). Pilih tanggal/jam selesai yang lebih akhir.')
+      return
+    }
+  }
+  lapPesanLangkah1('')
   lapTampilkanImbauan()
   lapTampilkan(2)
 })
