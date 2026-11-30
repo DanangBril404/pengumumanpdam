@@ -1,4 +1,24 @@
 const form = document.querySelector('#editor')
+
+/* ---------- Akordion "Detail pengumuman": hanya satu bagian terbuka ---------- */
+const daftarAkordion = [...document.querySelectorAll('details.acc')]
+function tutupAkordionLain(kecuali) {
+  for (const lain of daftarAkordion) if (lain !== kecuali && lain.open) lain.open = false
+}
+for (const item of daftarAkordion) {
+  item.addEventListener('toggle', () => { if (item.open) tutupAkordionLain(item) })
+  const judul = item.querySelector('summary')
+  judul?.addEventListener('click', () => {
+    /* Tunggu browser membuka/menutup, lalu tutup bagian lain (akordion klasik). */
+    setTimeout(() => { if (item.open) tutupAkordionLain(item) }, 0)
+  })
+}
+function bukaAkordionElemen(elemen) {
+  const bagian = elemen && elemen.closest ? elemen.closest('details.acc') : null
+  if (!bagian) return
+  if (!bagian.open) bagian.open = true
+  for (const lain of daftarAkordion) if (lain !== bagian && lain.open) lain.open = false
+}
 /* id unik: crypto.randomUUID() hanya tersedia di secure context (HTTPS/localhost).
    Di akses HTTP biasa (mis. http://192.168.0.20:3003) API itu tidak ada, sehingga
    "Simpan tata letak" gagal tanpa pesan. Fallback di bawah menjaga fitur tetap jalan. */
@@ -93,12 +113,33 @@ function outlineTeks(teks, x, y, gaya) {
   ctx.strokeStyle = gaya.outlineColor || WARNA_OUTLINE_BAWAAN
   ctx.strokeText(teks, x, y)
 }
-const socials = [
-  'Instagram  @perumdamkotamagelang.official',
-  'Facebook  pdamkotamagelang.official',
-  'X  Perumda Air Minum Kota Magelang',
-  'WhatsApp  0857-0047-4001'
+/* Sosial media: akun, urutan, dan tampil/sembunyi — bisa diedit lewat popup "Sosial media". */
+const SOSIAL_BAWAAN = [
+  { id: 'instagram', nama: 'Instagram', handle: '@perumdamkotamagelang.official', ikon: 0, warna: '#a92578', tampil: true },
+  { id: 'facebook', nama: 'Facebook', handle: 'pdamkotamagelang.official', ikon: 1, warna: '#155ac9', tampil: true },
+  { id: 'x', nama: 'X', handle: 'Perumda Air Minum Kota Magelang', ikon: 2, warna: '#131620', tampil: true },
+  { id: 'whatsapp', nama: 'WhatsApp', handle: '0857-0047-4001', ikon: 3, warna: '#11854b', tampil: true }
 ]
+const socialKey = 'kabar-air-socials'
+function normalSosial(data) {
+  if (!Array.isArray(data) || !data.length) return structuredClone(SOSIAL_BAWAAN)
+  const peta = new Map(SOSIAL_BAWAAN.map(item => [item.id, item]))
+  const hasil = []
+  for (const item of data) {
+    const dasar = peta.get(item && item.id)
+    if (!dasar || hasil.some(entry => entry.id === dasar.id)) continue
+    hasil.push({
+      ...dasar,
+      handle: typeof item.handle === 'string' ? item.handle : dasar.handle,
+      tampil: item.tampil !== false
+    })
+  }
+  for (const item of SOSIAL_BAWAAN) if (!hasil.some(entry => entry.id === item.id)) hasil.push({ ...item })
+  return hasil
+}
+let socialAkun = normalSosial(readStorage(socialKey, null))
+function simpanSosial() { storeLocal(socialKey, socialAkun) }
+function socialTampil() { return socialAkun.filter(item => item.tampil && String(item.handle).trim()) }
 const sampleAreas = [
   'Kelurahan Tidar Utara', 'Kelurahan Tidar Selatan', 'Kelurahan Magersari',
   'Kelurahan Jurangombo Utara', 'Kelurahan Jurangombo Selatan', 'Kelurahan Cacaban',
@@ -321,6 +362,71 @@ function kotakBlok(id, w, h) {
 function simpanKunci() {
   storeLocal(lockedKey, [...lockedLayers])
 }
+
+/* Tarik bulatan ukuran: delta piksel layar diubah jadi persen dari ukuran asli blok. */
+function pasangGrip(id, grip) {
+  let tarik = null
+  function skalaLayar() {
+    const rect = canvas.getBoundingClientRect()
+    return rect.width ? canvas.width / (rect.width * posterScale) : 1
+  }
+  function terapkan(dw, dh) {
+    if (!tarik) return
+    const pctW = Math.round(tarik.awalW * Math.max(8, tarik.w + dw) / tarik.w)
+    const pctH = Math.round(tarik.awalH * Math.max(8, tarik.h + dh) / tarik.h)
+    if (tarik.hiasan) tarik.hiasan.width = Math.max(20, Math.min(130, pctW))
+    else aturUkuranBlok(id, 'w', pctW)
+    aturUkuranBlok(id, 'h', pctH)
+    render()
+  }
+  function selesai() {
+    if (!tarik) return
+    tarik = null
+    document.body.classList.remove('tarik-ukuran')
+    if (typeof syncLayerSize === 'function') syncLayerSize()
+    save()
+  }
+  grip.addEventListener('pointerdown', event => {
+    const entry = posterBlocks.get(id)
+    const bounds = entry && entry.bounds
+    if (!bounds || event.button !== 0 || lockedLayers.has(id) || !bisaAturUkuran(id)) return
+    event.preventDefault()
+    event.stopPropagation()
+    const hiasan = decorationLayers.find(layer => layer.id === id)
+    const ukuran = ukuranBlok(id)
+    tarik = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      w: Math.max(24, bounds.width), h: Math.max(12, bounds.height),
+      awalW: hiasan ? Number(hiasan.width) || 100 : ukuran.w,
+      awalH: ukuran.h, hiasan
+    }
+    document.body.classList.add('tarik-ukuran')
+    try { grip.setPointerCapture(event.pointerId) } catch {}
+  })
+  grip.addEventListener('pointermove', event => {
+    if (!tarik || event.pointerId !== tarik.id) return
+    const skala = skalaLayar()
+    terapkan((event.clientX - tarik.x) * skala, (event.clientY - tarik.y) * skala)
+  })
+  grip.addEventListener('pointerup', selesai)
+  grip.addEventListener('pointercancel', selesai)
+  grip.addEventListener('lostpointercapture', selesai)
+  /* Keyboard: panah membesarkan/mengecilkan 5% per tekan (Shift = 15%). */
+  grip.tabIndex = 0
+  grip.addEventListener('keydown', event => {
+    const langkah = event.shiftKey ? 15 : 5
+    const arah = { ArrowRight: [langkah, 0], ArrowLeft: [-langkah, 0], ArrowDown: [0, langkah], ArrowUp: [0, -langkah] }[event.key]
+    if (!arah || lockedLayers.has(id) || !bisaAturUkuran(id)) return
+    event.preventDefault()
+    const hiasan = decorationLayers.find(layer => layer.id === id)
+    const ukuran = ukuranBlok(id)
+    if (hiasan) hiasan.width = Math.max(20, Math.min(130, (Number(hiasan.width) || 100) + arah[0]))
+    else aturUkuranBlok(id, 'w', ukuran.w + arah[0])
+    aturUkuranBlok(id, 'h', ukuran.h + arah[1])
+    render()
+    save()
+  })
+}
 const movableLabels = {
   logo: 'Logo Perumda', agency: 'Nama perusahaan',
   banner: 'Label informasi layanan air', title: 'Judul pengumuman',
@@ -334,7 +440,15 @@ function registerPosterBlock(id, name, decorative = false) {
   handle.hidden = true
   handle.setAttribute('aria-label', 'Pindahkan ' + name + ' dengan menarik atau tombol panah')
   posterWrap.append(handle)
-  posterBlocks.set(id, { handle, bounds: null })
+  /* Bulatan kecil di sudut kanan-bawah kotak: ditarik untuk membesarkan/mengecilkan aset. */
+  const grip = document.createElement('span')
+  grip.className = 'poster-resize'
+  grip.hidden = true
+  grip.setAttribute('role', 'button')
+  grip.setAttribute('aria-label', 'Ubah ukuran ' + name)
+  posterWrap.append(grip)
+  posterBlocks.set(id, { handle, grip, bounds: null })
+  pasangGrip(id, grip)
   let drag = null
   let bergerak = false
   function move(x, y) {
@@ -378,6 +492,61 @@ function registerPosterBlock(id, name, decorative = false) {
 for (const [id, name] of Object.entries(movableLabels)) registerPosterBlock(id, name)
 for (const layer of decorationLayers) registerPosterBlock(layer.id, layer.name || decorationNames[layer.type], true)
 
+/* Blok Media pekerjaan tidak lewat renderBlock, jadi bulatan ukurannya dibuat terpisah. */
+const mediaGrip = document.createElement('span')
+mediaGrip.className = 'poster-resize'
+mediaGrip.hidden = true
+mediaGrip.setAttribute('role', 'button')
+mediaGrip.setAttribute('aria-label', 'Ubah ukuran media pekerjaan')
+mediaGrip.tabIndex = 0
+posterWrap.append(mediaGrip)
+let mediaGripInfo = null
+;(function pasangGripMedia() {
+  let tarik = null
+  const skalaLayar = () => {
+    const rect = canvas.getBoundingClientRect()
+    return rect.width ? canvas.width / (rect.width * posterScale) : 1
+  }
+  const selesai = () => {
+    if (!tarik) return
+    tarik = null
+    document.body.classList.remove('tarik-ukuran')
+    if (typeof syncLayerSize === 'function') syncLayerSize()
+    save()
+  }
+  mediaGrip.addEventListener('pointerdown', event => {
+    if (!mediaGripInfo || event.button !== 0 || lockedLayers.has('photos')) return
+    event.preventDefault()
+    event.stopPropagation()
+    tarik = { id: event.pointerId, x: event.clientX, y: event.clientY, w: mediaGripInfo.w, h: mediaGripInfo.h }
+    document.body.classList.add('tarik-ukuran')
+    try { mediaGrip.setPointerCapture(event.pointerId) } catch {}
+  })
+  mediaGrip.addEventListener('pointermove', event => {
+    if (!tarik || event.pointerId !== tarik.id || !mediaGripInfo) return
+    const skala = skalaLayar()
+    const pctW = Math.round(mediaGripInfo.awalW * Math.max(8, tarik.w + (event.clientX - tarik.x) * skala) / tarik.w)
+    const pctH = Math.round(mediaGripInfo.awalH * Math.max(8, tarik.h + (event.clientY - tarik.y) * skala) / tarik.h)
+    aturUkuranBlok('photos', 'w', pctW)
+    aturUkuranBlok('photos', 'h', pctH)
+    render()
+  })
+  mediaGrip.addEventListener('pointerup', selesai)
+  mediaGrip.addEventListener('pointercancel', selesai)
+  mediaGrip.addEventListener('lostpointercapture', selesai)
+  mediaGrip.addEventListener('keydown', event => {
+    const langkah = event.shiftKey ? 15 : 5
+    const arah = { ArrowRight: [langkah, 0], ArrowLeft: [-langkah, 0], ArrowDown: [0, langkah], ArrowUp: [0, -langkah] }[event.key]
+    if (!arah || lockedLayers.has('photos')) return
+    event.preventDefault()
+    const ukuran = ukuranBlok('photos')
+    aturUkuranBlok('photos', 'w', ukuran.w + arah[0])
+    aturUkuranBlok('photos', 'h', ukuran.h + arah[1])
+    render()
+    save()
+  })
+})()
+
 function posterBlockLimits(width, height) {
   const extraX = layoutWidth - width
   const extraY = canvas.height / posterScale - height
@@ -412,6 +581,16 @@ function renderBlock(id, x, y, width, height, draw) {
   style.width = (Math.min(canvas.width, left + width * posterScale) - Math.max(0, left)) / canvas.width * 100 + '%'
   style.height = (Math.min(canvas.height, top + height * posterScale) - Math.max(0, top)) / canvas.height * 100 + '%'
   entry.handle.hidden = lockedLayers.has(id)
+  if (entry.grip) {
+    const bisa = bisaAturUkuran(id) && !lockedLayers.has(id)
+    entry.grip.hidden = !bisa
+    if (bisa) {
+      const gx = transform.e + (kotakX + width) * posterScale
+      const gy = (kotakY + height) * posterScale
+      entry.grip.style.left = Math.max(0, Math.min(canvas.width, gx)) / canvas.width * 100 + '%'
+      entry.grip.style.top = Math.max(0, Math.min(canvas.height, gy)) / canvas.height * 100 + '%'
+    }
+  }
   ctx.save()
   ctx.translate(nextX - x, nextY - baseY)
   const gayaSebelumnya = gayaAktif
@@ -578,18 +757,19 @@ function block(text, x, y, width, lineLimit, size, color, weight = 600) {
   })
 }
 
-function drawSocial(index, handle, x, y, width) {
-  const icon = socialIcons[index]
-  const colors = ['#a92578', '#155ac9', '#131620', '#11854b']
-  rounded(x, y - 23, 32, 32, 9, colors[index])
-  const scale = 19 / Math.max(icon.width, icon.height)
+function drawSocial(item, x, y, width) {
+  const icon = socialIcons[item.ikon] || socialIcons[0]
+  const uk = skalaHuruf('socials')
+  const kotak = Math.max(18, Math.round(32 * uk))
+  rounded(x, y - Math.round(23 * uk), kotak, kotak, Math.max(4, Math.round(9 * uk)), item.warna)
+  const scale = Math.round(19 * uk) / Math.max(icon.width, icon.height)
   ctx.save()
-  ctx.translate(x + (32 - icon.width * scale) / 2, y - 7 - icon.height * scale / 2)
+  ctx.translate(x + (kotak - icon.width * scale) / 2, y - Math.round(7 * uk) - icon.height * scale / 2)
   ctx.scale(scale, scale)
   ctx.fillStyle = '#ffffff'
-  ctx.fill(iconPaths[index])
+  ctx.fill(iconPaths[item.ikon] || iconPaths[0])
   ctx.restore()
-  block(handle, x + 43, y, width - 43, 1, 22, '#ffffff', 600)
+  block(item.handle, x + kotak + 11, y, Math.max(40, width - kotak - 11), 1, 22, '#ffffff', 600)
 }
 
 function drawPhoto(image, x, y, width, height, index) {
@@ -735,7 +915,10 @@ function measureLayout(f, LW, repair) {
   const adviceHeight = adviceLines.length
     ? 85 + (adviceLines.length - 1) * Math.round((adviceSize + 7) * skAdvice) : 0
   const adviceSpace = adviceHeight ? adviceHeight + 23 : 0
-  const footerHeight = 100
+  /* Tinggi kotak sosial media mengikuti jumlah gelembung yang ditampilkan
+     (2 kolom; 4 akun = 2 baris = 100 px seperti desain awal). */
+  const barisSosial = Math.max(1, Math.ceil(socialTampil().length / 2))
+  const footerHeight = 24 + barisSosial * 38
   /* Tinggi kotak Penyebab & Jadwal ikut membesar bila ukuran hurufnya dinaikkan,
      supaya isi tidak terpotong; blok di bawahnya bergeser sebesar selisihnya. */
   const hCause = Math.round(172 * skalaHuruf('cause'))
@@ -1038,6 +1221,8 @@ function render() {
   const footerTop = height / posterScale - footerHeight - 31
   photoDrag.hidden = !photoCount || hiddenLayers.has('photos')
   photoDrag2.hidden = photoCount < 2 || hiddenLayers.has('photos')
+  mediaGrip.hidden = photoDrag.hidden || lockedLayers.has('photos')
+  mediaGripInfo = null
   docBounds = null
   docBoundsList = []
   if (!photoDrag.hidden) {
@@ -1075,22 +1260,36 @@ function render() {
     }
     tempatkan(photoDrag, docBoundsList[0])
     tempatkan(photoDrag2, docBoundsList[1])
+    const kotakUkuran = docBoundsList[docBoundsList.length - 1]
+    if (!mediaGrip.hidden && kotakUkuran) {
+      mediaGrip.style.left = (offset + (kotakUkuran.x + kotakUkuran.width) * posterScale) / canvas.width * 100 + '%'
+      mediaGrip.style.top = (kotakUkuran.y + kotakUkuran.height) * posterScale / height * 100 + '%'
+      mediaGripInfo = { w: Math.max(24, kotakUkuran.width), h: Math.max(12, tinggiFoto), awalW: ukuranFoto.w, awalH: ukuranFoto.h }
+    }
   }
   const ukuranSosial = kotakBlok('socials', IW, footerHeight)
+  const sosialTayang = socialTampil()
   renderBlock('socials', PAD, footerTop, ukuranSosial.w, ukuranSosial.h, () => {
     setFont()
     rounded(PAD, footerTop, ukuranSosial.w, ukuranSosial.h, 19, warnaKotak(dark))
-    for (const [index, account] of socials.entries()) {
-      const x = index % 2 === 0 ? PAD + 23 : PAD + Math.round(ukuranSosial.w / 2) + 10
-      const y = footerTop + (index < 2 ? 37 : 75)
-      drawSocial(index, account.split('  ')[1], x, y,
-        index % 2 === 0 ? Math.round(ukuranSosial.w * .467) : Math.round(ukuranSosial.w * .462))
-    }
+    const kolom = sosialTayang.length === 1 ? 1 : 2
+    sosialTayang.forEach((item, index) => {
+      const col = kolom === 1 ? 0 : index % 2
+      const row = kolom === 1 ? index : Math.floor(index / 2)
+      const x = col === 0 ? PAD + 23 : PAD + Math.round(ukuranSosial.w / 2) + 10
+      const y = footerTop + 37 + row * 38
+      const lebar = kolom === 1 ? ukuranSosial.w - 46
+        : (col === 0 ? Math.round(ukuranSosial.w * .467) : Math.round(ukuranSosial.w * .462))
+      drawSocial(item, x, y, lebar)
+    })
   })
 
   ctx.restore()
   for (const entry of posterBlocks.values()) {
-    if (!entry.bounds) entry.handle.hidden = true
+    if (!entry.bounds) {
+      entry.handle.hidden = true
+      if (entry.grip) entry.grip.hidden = true
+    }
   }
 }
 
@@ -1107,7 +1306,7 @@ function announcement(f) {
     'Wilayah terdampak:',
     ...(areas.length ? areas.map(area => '• ' + area) : ['Belum diinformasikan']),
     f.advice ? '\n' + f.advice : '',
-    '\n' + socials.join('\n')
+    '\n' + socialTampil().map(item => item.nama + '  ' + item.handle).join('\n')
   ].filter((line, index) => line || index === 2).join('\n')
 }
 
@@ -1809,10 +2008,6 @@ async function muatDaftarBacksound() {
 
 const decorationUpload = document.querySelector('#upload-decoration')
 const decorationStatus = document.querySelector('#decoration-status')
-const layerWidth = document.querySelector('#layer-width')
-const layerWidthValue = document.querySelector('#layer-width-value')
-const layerHeight = document.querySelector('#layer-height')
-const layerHeightValue = document.querySelector('#layer-height-value')
 const layerSizeName = document.querySelector('#layer-size-name')
 const layerSizeHint = document.querySelector('#layer-size-hint')
 const resetLayerSize = document.querySelector('#reset-layer-size')
@@ -1858,14 +2053,10 @@ function syncLayerSize() {
   const terkunci = !!id && lockedLayers.has(id)
   const ukuran = id ? ukuranBlok(id) : { w: 100, h: 100 }
   const lebar = hiasan ? Number(hiasan.width) || 100 : ukuran.w
-  layerSizeName.textContent = nama ? 'Ukuran kotak: ' + nama : 'Ukuran kotak aset terpilih'
-  layerWidth.min = hiasan ? '20' : '30'
-  layerWidth.max = hiasan ? '130' : '220'
-  layerWidth.disabled = layerHeight.disabled = resetLayerSize.disabled = !bisa || terkunci
-  layerWidth.value = String(lebar)
-  layerHeight.value = String(ukuran.h)
-  layerWidthValue.textContent = lebar + '%'
-  layerHeightValue.textContent = ukuran.h + '%'
+  layerSizeName.textContent = nama
+    ? 'Ukuran kotak: ' + nama + ' — ' + lebar + '% x ' + ukuran.h + '%'
+    : 'Ukuran kotak aset terpilih'
+  resetLayerSize.disabled = !bisa || terkunci
   const bisaHuruf = !!nama && !terkunci && asetBerhuruf.has(id) && !hiasan
   const bisaWarnaKotak = bisaHuruf && asetBerkotak.has(id)
   const gaya = gayaUntuk(id)
@@ -1885,10 +2076,10 @@ function syncLayerSize() {
   layerOutlineWidth.value = String(gaya.outlineWidth || 2)
   layerOutlineValue.textContent = String(gaya.outlineWidth || 2)
   layerSizeHint.textContent = !nama
-    ? 'Pilih tabel di panel Layer (Penyebab, Jadwal, Wilayah, Imbauan, Media, Media sosial) atau hiasan. Lebar/Tinggi hanya mengubah kotaknya — huruf dan ukurannya tetap.'
+    ? 'Pilih tabel di panel Layer (Penyebab, Jadwal, Wilayah, Imbauan, Media, Media sosial) atau hiasan, lalu tarik bulatan di sudut kanan-bawah kotaknya pada pratinjau.'
     : !bisa ? 'Aset ini teks tanpa kotak. Pilih tabel Penyebab, Jadwal, Wilayah, Imbauan, Media dokumentasi, atau Media sosial.'
       : terkunci ? 'Aset terkunci — buka kunci di panel Layer untuk mengubah ukuran.'
-        : 'Lebar/Tinggi hanya mengubah kotak tabel — huruf dan ukurannya tetap. Bila teks terpotong, naikkan Tinggi.'
+        : 'Tarik bulatan di sudut kanan-bawah kotak untuk membesarkan/mengecilkan. Huruf tetap; bila teks terpotong, tarik ke bawah.'
 }
 
 function showLayerPanel() {
@@ -1907,7 +2098,8 @@ const kolomEdit = {
   areas: 'area', advice: 'adviceTitle', photos: 'photoLayout'
 }
 /* Wilayah memakai textarea tersembunyi; tujuan gulirnya wadah editor wilayah. */
-const wadahEdit = { areas: '.locations' }
+const wadahEdit = { areas: '.locations', socials: '.acc[data-acc="sosial"]', photos: '.acc[data-acc="media"]',
+  cause: '.acc[data-acc="penyebab"]', advice: '.acc[data-acc="imbauan"]' }
 
 function pilihAset(id) {
   if (!id) return
@@ -1928,6 +2120,7 @@ function pilihAset(id) {
     wadah = document.querySelector('#ornament-gallery')
   }
   if (wadah) {
+    bukaAkordionElemen(wadah)
     wadah.scrollIntoView({ behavior: 'smooth', block: 'center' })
     wadah.classList.add('sorot-kolom')
     setTimeout(() => wadah.classList.remove('sorot-kolom'), 1500)
@@ -2079,26 +2272,6 @@ function showOrnamentGallery() {
 function bisaAturUkuran(id) {
   return !!id && (asetBerkotak.has(id) || decorationLayers.some(layer => layer.id === id))
 }
-
-layerWidth.addEventListener('input', () => {
-  const id = selectedDecorationId
-  if (!bisaAturUkuran(id) || lockedLayers.has(id)) return
-  const hiasan = decorationLayers.find(layer => layer.id === id)
-  if (hiasan) hiasan.width = Math.max(20, Math.min(130, Number(layerWidth.value) || 100))
-  else aturUkuranBlok(id, 'w', layerWidth.value)
-  layerWidthValue.textContent = (hiasan ? hiasan.width : ukuranBlok(id).w) + '%'
-  render()
-  save()
-})
-
-layerHeight.addEventListener('input', () => {
-  const id = selectedDecorationId
-  if (!bisaAturUkuran(id) || lockedLayers.has(id)) return
-  aturUkuranBlok(id, 'h', layerHeight.value)
-  layerHeightValue.textContent = ukuranBlok(id).h + '%'
-  render()
-  save()
-})
 
 resetLayerSize.addEventListener('click', () => {
   const id = selectedDecorationId
@@ -3007,6 +3180,199 @@ function loadDecorationLayer(layer) {
   return loadArtwork(layer.type, decorationFiles[layer.type], decorationArtwork,
     () => decorationLayers.some(item => item.type === layer.type && !hiddenLayers.has(item.id)))
 }
+
+/* ---------- Popup Sosial media: akun (kanan) + tampilan gelembung (kiri) ---------- */
+const socialBackdrop = document.querySelector('#social-backdrop')
+const socialListEl = document.querySelector('#social-list')
+const socialAccountsEl = document.querySelector('#social-accounts')
+const socialFontSize = document.querySelector('#social-font-size')
+const socialFontValue = document.querySelector('#social-font-value')
+const socialStatusEl = document.querySelector('#social-status')
+let seretSosial = null
+
+function ikonSosial(item) {
+  const icon = socialIcons[item.ikon] || socialIcons[0]
+  const kotak = document.createElement('span')
+  kotak.className = 'soc-ico'
+  kotak.style.background = item.warna
+  kotak.innerHTML = '<svg viewBox="0 0 ' + icon.width + ' ' + icon.height + '" aria-hidden="true"><path d="' +
+    icon.data + '"/></svg>'
+  return kotak
+}
+
+function statusSosial(pesan) {
+  if (!socialStatusEl) return
+  socialStatusEl.hidden = !pesan
+  socialStatusEl.textContent = pesan || ''
+}
+
+function terapkanSosial({ daftar = false, akun = false } = {}) {
+  simpanSosial()
+  if (daftar) gambarDaftarSosial()
+  if (akun) gambarAkunSosial()
+  if (typeof syncLayerSize === 'function') syncLayerSize()
+  render()
+  save()
+}
+
+function pindahSosial(dari, ke) {
+  const asal = socialAkun.findIndex(item => item.id === dari)
+  const tujuan = socialAkun.findIndex(item => item.id === ke)
+  if (asal < 0 || tujuan < 0 || asal === tujuan) return
+  const [item] = socialAkun.splice(asal, 1)
+  socialAkun.splice(tujuan, 0, item)
+  terapkanSosial({ daftar: true, akun: true })
+}
+
+function geserSosial(id, arah) {
+  const asal = socialAkun.findIndex(item => item.id === id)
+  const tujuan = asal + arah
+  if (asal < 0 || tujuan < 0 || tujuan >= socialAkun.length) return
+  const [item] = socialAkun.splice(asal, 1)
+  socialAkun.splice(tujuan, 0, item)
+  terapkanSosial({ daftar: true, akun: true })
+}
+
+function gambarDaftarSosial() {
+  if (!socialListEl) return
+  socialListEl.replaceChildren()
+  for (const item of socialAkun) {
+    const row = document.createElement('div')
+    row.className = 'social-item'
+    row.dataset.id = item.id
+    row.draggable = true
+    const grip = document.createElement('span')
+    grip.className = 'grip'
+    grip.textContent = '\u283F'
+    grip.title = 'Tarik untuk mengubah urutan'
+    const cek = document.createElement('input')
+    cek.type = 'checkbox'
+    cek.checked = !!item.tampil
+    cek.setAttribute('aria-label', 'Tampilkan ' + item.nama + ' di poster')
+    cek.addEventListener('change', () => {
+      item.tampil = cek.checked
+      terapkanSosial()
+    })
+    const teks = document.createElement('div')
+    teks.className = 'soc-teks'
+    const nama = document.createElement('div')
+    nama.className = 'soc-name'
+    nama.textContent = item.nama
+    const handle = document.createElement('div')
+    handle.className = 'soc-handle'
+    handle.dataset.handleFor = item.id
+    handle.textContent = item.handle || '(kosong)'
+    teks.append(nama, handle)
+    const pindah = document.createElement('span')
+    pindah.className = 'soc-move'
+    for (const [label, arah, judul] of [['\u2191', -1, 'Naikkan'], ['\u2193', 1, 'Turunkan']]) {
+      const tombol = document.createElement('button')
+      tombol.type = 'button'
+      tombol.className = 'soc-move-btn'
+      tombol.textContent = label
+      tombol.title = judul + ' ' + item.nama
+      tombol.addEventListener('click', () => geserSosial(item.id, arah))
+      pindah.append(tombol)
+    }
+    row.append(grip, cek, ikonSosial(item), teks, pindah)
+    row.addEventListener('dragstart', event => {
+      seretSosial = item.id
+      row.classList.add('dragging')
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move'
+        try { event.dataTransfer.setData('text/plain', item.id) } catch {}
+      }
+    })
+    row.addEventListener('dragend', () => { row.classList.remove('dragging'); seretSosial = null })
+    row.addEventListener('dragover', event => { event.preventDefault(); row.classList.add('drop') })
+    row.addEventListener('dragleave', () => row.classList.remove('drop'))
+    row.addEventListener('drop', event => {
+      event.preventDefault()
+      row.classList.remove('drop')
+      pindahSosial(seretSosial, item.id)
+      seretSosial = null
+    })
+    socialListEl.append(row)
+  }
+}
+
+function gambarAkunSosial() {
+  if (!socialAccountsEl) return
+  socialAccountsEl.replaceChildren()
+  for (const item of socialAkun) {
+    const row = document.createElement('div')
+    row.className = 'social-account'
+    const label = document.createElement('label')
+    label.append(document.createTextNode(item.nama))
+    const input = document.createElement('input')
+    input.type = 'text'
+    input.maxLength = 60
+    input.value = item.handle
+    input.placeholder = 'Tulis akun ' + item.nama
+    input.dataset.socialInput = item.id
+    input.addEventListener('input', () => {
+      item.handle = input.value
+      const ringkas = socialListEl && socialListEl.querySelector('[data-handle-for="' + item.id + '"]')
+      if (ringkas) ringkas.textContent = input.value || '(kosong)'
+      simpanSosial()
+      render()
+      save()
+    })
+    label.append(input)
+    row.append(ikonSosial(item), label)
+    socialAccountsEl.append(row)
+  }
+}
+
+function syncSosialDialog() {
+  const ukuran = gayaUntuk('socials').size
+  if (socialFontSize) socialFontSize.value = String(ukuran)
+  if (socialFontValue) socialFontValue.textContent = ukuran + '%'
+}
+
+function bukaSosialDialog() {
+  gambarDaftarSosial()
+  gambarAkunSosial()
+  syncSosialDialog()
+  socialBackdrop.hidden = false
+  document.body.classList.add('modal-terbuka')
+  const pertama = socialAccountsEl && socialAccountsEl.querySelector('input')
+  if (pertama) setTimeout(() => pertama.focus(), 30)
+}
+
+function tutupSosialDialog() {
+  socialBackdrop.hidden = true
+  document.body.classList.remove('modal-terbuka')
+  statusSosial('')
+}
+
+function kembalikanSosial() {
+  socialAkun = structuredClone(SOSIAL_BAWAAN)
+  simpanSosial()
+  gambarDaftarSosial()
+  gambarAkunSosial()
+  render()
+  save()
+  statusSosial('Sosial media dikembalikan ke bawaan.')
+}
+
+document.querySelector('#open-social-dialog')?.addEventListener('click', bukaSosialDialog)
+document.querySelector('#close-social-dialog')?.addEventListener('click', tutupSosialDialog)
+document.querySelector('#social-done')?.addEventListener('click', tutupSosialDialog)
+document.querySelector('#social-reset')?.addEventListener('click', kembalikanSosial)
+document.querySelector('#reset-social')?.addEventListener('click', kembalikanSosial)
+socialBackdrop?.addEventListener('click', event => { if (event.target === socialBackdrop) tutupSosialDialog() })
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && socialBackdrop && !socialBackdrop.hidden) tutupSosialDialog()
+})
+socialFontSize?.addEventListener('input', () => {
+  socialFontValue.textContent = socialFontSize.value + '%'
+  gayaAset.socials = Object.assign(gayaUntuk('socials'), { size: Number(socialFontSize.value) || 100 })
+  simpanGayaAset()
+  if (typeof syncLayerSize === 'function') syncLayerSize()
+  render()
+  save()
+})
 
 showLayerPanel()
 showOrnamentGallery()
