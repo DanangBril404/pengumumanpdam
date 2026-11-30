@@ -4240,6 +4240,7 @@ function lapPerbaruiMedia() {
   for (const tombol of document.querySelectorAll('#lap-jumlah-media .lap-chip')) {
     tombol.setAttribute('aria-pressed', String(Number(tombol.dataset.media) === jumlah))
   }
+  lapHalamanTemplate = 0
   for (const nomor of [1, 2]) {
     const slot = document.querySelector('#lap-slot-' + nomor)
     if (slot) slot.hidden = nomor > jumlah
@@ -4285,15 +4286,32 @@ async function lapUnggah(file, slot) {
   }
 }
 
-/* Langkah 4: deretan tombol template 1..7 + > */
-function daftarTemplateLapangan() {
-  return Object.keys(backdrops)
+/* Langkah 4: deretan tatanan tersimpan sesuai jumlah media (0 / 1 / 2), 7 per halaman + > */
+function daftarTatananLapangan() {
+  const media = Number(form.elements.photoLayout.value) || 0
+  return savedLayouts.filter(item => Number(item.photos || 0) === media)
 }
 
 function bangunTemplateLapangan() {
   if (!lapTemplateEl) return
   lapTemplateEl.replaceChildren()
-  const daftar = daftarTemplateLapangan()
+  const media = Number(form.elements.photoLayout.value) || 0
+  const label = document.querySelector('#lap-bar-label')
+  if (label) {
+    label.textContent = media
+      ? 'Tatanan tersimpan · ' + media + ' media'
+      : 'Tatanan tersimpan · tanpa media'
+  }
+  const daftar = daftarTatananLapangan()
+  if (!daftar.length) {
+    const kosong = document.createElement('span')
+    kosong.className = 'lap-kosong'
+    kosong.textContent = 'Belum ada tatanan tersimpan untuk ' +
+      (media ? media + ' media.' : 'poster tanpa media.') +
+      ' Simpan dulu lewat tombol Tatanan di tampilan desktop.'
+    lapTemplateEl.append(kosong)
+    return
+  }
   const mulai = lapHalamanTemplate * 7
   const potong = daftar.slice(mulai, mulai + 7)
   if (lapHalamanTemplate > 0) {
@@ -4301,20 +4319,18 @@ function bangunTemplateLapangan() {
     mundur.type = 'button'
     mundur.className = 'lap-nav'
     mundur.textContent = '‹'
-    mundur.setAttribute('aria-label', 'Template sebelumnya')
+    mundur.setAttribute('aria-label', 'Tatanan sebelumnya')
     mundur.addEventListener('click', () => { lapHalamanTemplate = Math.max(0, lapHalamanTemplate - 1); bangunTemplateLapangan() })
     lapTemplateEl.append(mundur)
   }
-  potong.forEach((id, index) => {
+  potong.forEach((item, index) => {
     const tombol = document.createElement('button')
     tombol.type = 'button'
     tombol.textContent = String(mulai + index + 1)
-    tombol.title = backdrops[id]?.name || id
-    tombol.setAttribute('aria-pressed', String(id === template))
-    tombol.addEventListener('click', () => {
-      /* Template bawaan/server cukup selectBuiltin; hanya template unggahan yang perlu decode. */
-      if (customTemplates.some(item => item.id === id)) selectCustom(id)
-      else selectBuiltin(id)
+    tombol.title = item.name || 'Tatanan'
+    tombol.setAttribute('aria-pressed', String(item.id === tatananAktifId))
+    tombol.addEventListener('click', async () => {
+      await pakaiTatanan(item.id)
       setTimeout(bangunTemplateLapangan, 80)
     })
     lapTemplateEl.append(tombol)
@@ -4324,7 +4340,7 @@ function bangunTemplateLapangan() {
     maju.type = 'button'
     maju.className = 'lap-nav'
     maju.textContent = '›'
-    maju.setAttribute('aria-label', 'Template berikutnya')
+    maju.setAttribute('aria-label', 'Tatanan berikutnya')
     maju.addEventListener('click', () => { lapHalamanTemplate += 1; bangunTemplateLapangan() })
     lapTemplateEl.append(maju)
   }
@@ -4424,16 +4440,15 @@ lapFileInput?.addEventListener('change', () => {
 
 document.querySelector('#lap-lanjut-3')?.addEventListener('click', () => {
   const jumlah = Number(form.elements.photoLayout.value) || 0
-  const terisi = [1, 2].slice(0, jumlah).filter(nomor => photos[nomor - 1]).length
-  if (jumlah && terisi < jumlah) {
-    const kurang = jumlah - terisi
-    if (!lapLanjutSekali) {
-      lapLanjutSekali = true
-      lapPesan(kurang + ' media belum terisi. Ketuk "Lanjut" sekali lagi untuk melanjutkan tanpa media lengkap.')
+  if (jumlah) {
+    const kosong = [1, 2].slice(0, jumlah).filter(nomor => !photos[nomor - 1])
+    if (kosong.length) {
+      /* Jangan biarkan lanjut: kolom media di poster akan kosong. */
+      lapPesan('Media ' + kosong.join(' dan ') + ' belum diisi. Unggah/rekam dulu, ' +
+        'atau pilih "Tidak ada Media".')
       return
     }
   }
-  lapLanjutSekali = false
   lapPesan('')
   lapTampilkan(4)
 })
