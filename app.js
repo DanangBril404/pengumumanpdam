@@ -5193,7 +5193,16 @@ function aturModeLapangan(aktif) {
   }
 }
 
-modeFieldBtn?.addEventListener('click', () => aturModeLapangan(!modeLapangan))
+/* Alamat tetap memisahkan halaman: /mob = mode lapangan, /deks = editor desktop.
+   Tombol mode di header berpindah alamat, bukan sekadar menumpuk state. */
+function jalurModeLapangan() { return /^\/mob(\/|$)/.test(location.pathname) }
+function jalurModeDekstop() { return /^\/deks(\/|$)/.test(location.pathname) }
+
+modeFieldBtn?.addEventListener('click', () => {
+  if (jalurModeLapangan()) { location.href = '/deks'; return }
+  if (jalurModeDekstop()) { location.href = '/mob'; return }
+  aturModeLapangan(!modeLapangan)
+})
 
 document.querySelector('#lap-lanjut-1')?.addEventListener('click', () => {
   if (!form.elements.startDate.value || !form.elements.startTime.value) {
@@ -5347,7 +5356,9 @@ document.querySelector('#lap-unduh')?.addEventListener('click', () => {
 })
 
 
-if (modeLapangan) aturModeLapangan(true)
+if (jalurModeLapangan()) aturModeLapangan(true)
+else if (jalurModeDekstop()) aturModeLapangan(false)
+else if (modeLapangan) aturModeLapangan(true)
 
 /* ---------- Sinkron tatanan otomatis tiap 5 detik ---------- */
 sinkronTatanan()
