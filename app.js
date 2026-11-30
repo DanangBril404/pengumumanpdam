@@ -2210,6 +2210,9 @@ document.querySelector('#sesuaikan-banner-latar')?.addEventListener('click', () 
 /* Tampilkan keadaan awal tombol warna banner. */
 perbaruiBanner()
 
+/* Ambil tatanan dari server supaya desktop & ponsel memakai daftar yang sama. */
+muatTatananServer()
+
 /* ---------- Sumber gradasi banner ---------- */
 const gradasiModeInput = document.querySelector('#gradasi-mode')
 const gradasiAtasInput = document.querySelector('#gradasi-atas')
@@ -2949,11 +2952,77 @@ async function pakaiTatanan(id) {
   statusTatanan('Tatanan diterapkan ke pengumuman ini.')
 }
 
+/* ---------- Sinkronisasi tatanan ke server: desktop membuat, ponsel memakai ---------- */
+const tatananApi = '/api/tatanan'
+
+function isiTatananServer(layout) {
+  const salinan = { ...layout }
+  delete salinan.id
+  delete salinan.name
+  delete salinan.photos
+  delete salinan.size
+  delete salinan.updated
+  return {
+    id: layout.id,
+    name: layout.name,
+    photos: Number(layout.photos || 0),
+    size: layout.size || '',
+    body: salinan
+  }
+}
+
+async function kirimTatananServer(layout) {
+  try {
+    const jawab = await fetch(tatananApi, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(isiTatananServer(layout))
+    })
+    const hasil = await jawab.json().catch(() => ({}))
+    if (!jawab.ok || !hasil.ok) throw new Error(hasil.pesan || 'Server menolak tatanan.')
+    if (modeLapangan) bangunTemplateLapangan()
+    return true
+  } catch (galat) {
+    mediaStatus.textContent = 'Tersimpan di perangkat ini, tetapi gagal ke server: ' + galat.message
+    return false
+  }
+}
+
+async function hapusTatananServer(id) {
+  try {
+    await fetch(tatananApi + '/' + encodeURIComponent(id), { method: 'DELETE' })
+  } catch {}
+}
+
+async function muatTatananServer() {
+  try {
+    const jawab = await fetch(tatananApi, { cache: 'no-store' })
+    if (!jawab.ok) return
+    const hasil = await jawab.json()
+    if (!hasil || !Array.isArray(hasil.tatanan)) return
+    const dariServer = hasil.tatanan.map(item => Object.assign({},
+      (item.body && typeof item.body === 'object') ? item.body : {},
+      { id: item.id, name: item.name, photos: Number(item.photos || 0), size: item.size || '' }))
+    const idServer = new Set(dariServer.map(item => item.id))
+    /* Tatanan yang baru ada di perangkat ini ikut diunggah sekali ke server. */
+    const lokalSaja = savedLayouts.filter(item => !idServer.has(item.id))
+    for (const item of lokalSaja) kirimTatananServer(item)
+    const gabung = [...dariServer, ...lokalSaja]
+    savedLayouts = gabung
+    storeLocal(savedLayoutsKey, gabung)
+    if (typeof renderTatananPopup === 'function') renderTatananPopup()
+    if (typeof showSavedLayouts === 'function') showSavedLayouts(tatananAktifId || '')
+    if (typeof showPresetLayouts === 'function') showPresetLayouts()
+    if (modeLapangan) bangunTemplateLapangan()
+  } catch {}
+}
+
 function hapusTatanan(id) {
   const next = savedLayouts.filter(item => item.id !== id)
   if (!storeLocal(savedLayoutsKey, next)) return
   savedLayouts = next
   if (tatananAktifId === id) tatananAktifId = ''
+  hapusTatananServer(id)
   showPresetLayouts()
   showSavedLayouts()
   statusTatanan('Tatanan dihapus.')
@@ -2978,6 +3047,7 @@ document.querySelector('#save-preset-layout').addEventListener('click', () => {
   tatananAktifId = layout.id
   showPresetLayouts()
   showSavedLayouts(layout.id)
+  kirimTatananServer(layout)
   statusTatanan('Tatanan ' + nomor + ' tersimpan untuk ' + labelUkuran[posterSize] +
     (foto ? ' dengan ' + foto + ' foto.' : ' tanpa foto.'))
 })
@@ -2997,7 +3067,8 @@ document.querySelector('#save-layout').addEventListener('click', () => {
   tatananAktifId = layout.id
   showSavedLayouts(layout.id)
   showPresetLayouts()
-  showLayoutStatus('Posisi dan layer tersimpan di browser ini.')
+  kirimTatananServer(layout)
+  showLayoutStatus('Posisi dan layer tersimpan.')
 })
 
 applyLayoutButton.addEventListener('click', async () => {
@@ -4086,7 +4157,8 @@ document.querySelector('#tambah-tatanan')?.addEventListener('click', () => {
   showSavedLayouts(layout.id)
   showPresetLayouts()
   namaTatananEl.value = 'Tatanan ' + (savedLayouts.length + 1) + ' — ' + labelUkuran[posterSize]
-  statusPopupTatanan('Tatanan "' + nama + '" ditambahkan.')
+  kirimTatananServer(layout)
+  statusPopupTatanan('Tatanan "' + name + '" ditambahkan.')
 })
 
 /* Kepala popup tatanan bisa digeser. */
@@ -4808,6 +4880,7 @@ document.querySelector('#lap-simpan-tatanan')?.addEventListener('click', () => {
   if (typeof showPresetLayouts === 'function') showPresetLayouts()
   lapHalamanTemplate = 0
   bangunTemplateLapangan()
+  kirimTatananServer(layout)
   const status = document.querySelector('#status')
   if (status) status.textContent = 'Tatanan "' + nama + '" disimpan.'
 })
