@@ -425,6 +425,14 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 .lap-sheet{width:100%;max-width:560px;max-height:66vh;border-radius:20px 20px 0 0;
   animation:lapNaik .22s ease-out;box-shadow:0 -14px 40px #062a4740}
 @keyframes lapNaik{from{transform:translateY(48px);opacity:.55}to{transform:none;opacity:1}}
+
+.lap-zoom{display:grid;gap:6px}
+.lap-zoom-row{display:flex;align-items:center;gap:8px}
+.lap-zoom-row .btn{flex:0 0 auto;min-width:44px;justify-content:center;padding:8px 12px;font-weight:800}
+.lap-zoom-teks{flex:1 1 auto;text-align:center;font-weight:800;font-size:14px;color:#0b4d7a}
+
+.lap-geser-row{display:flex;gap:8px}
+.lap-geser-row .btn{flex:1 1 0;justify-content:center;padding:9px 0;font-size:15px;font-weight:800}
 </style>
 </head>
 <body>
@@ -594,6 +602,12 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 <div class="lap-banner-daftar" id="lap-banner-daftar" hidden></div>
 <div class="lap-banner-kini" id="lap-banner-kini"><span class="lap-thumb" id="lap-banner-thumb" hidden></span><p class="lap-nama" id="lap-banner-info">Banner: —</p></div>
 </div>
+<div class="lap-zoom">
+<strong>Zoom banner</strong>
+<div class="lap-zoom-row"><button class="btn" id="lap-zoom-kecil" type="button" aria-label="Perkecil banner">−</button><span class="lap-zoom-teks" id="lap-zoom-teks">100%</span><button class="btn" id="lap-zoom-besar" type="button" aria-label="Perbesar banner">＋</button><button class="btn" id="lap-zoom-reset" type="button">Reset</button></div>
+<div class="lap-geser-row"><button class="btn" id="lap-geser-kiri" type="button" aria-label="Geser banner ke kiri">←</button><button class="btn" id="lap-geser-atas" type="button" aria-label="Geser banner ke atas">↑</button><button class="btn" id="lap-geser-bawah" type="button" aria-label="Geser banner ke bawah">↓</button><button class="btn" id="lap-geser-kanan" type="button" aria-label="Geser banner ke kanan">→</button></div>
+<p class="hint">Geser foto banner langsung pada poster atau pakai tombol panah untuk mengatur bagian yang ingin ditampilkan.</p>
+</div>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-6" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-6" type="button">Lanjutkan</button></div>
 </section>
 <section class="lap-panel" id="lap-3" hidden>
@@ -628,4 +642,4 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi lap-aksi-kecil"><button class="btn btn-kecil" id="lap-ubah-data" type="button">Ubah data</button><button class="btn btn-kecil primary" id="lap-unduh" type="button">Unduh Gambar</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203j"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203m"></script></body></html>

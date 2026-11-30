@@ -4813,6 +4813,7 @@ function bangunBannerLapangan() {
   }
   const aktif = backdrops[template]
   if (info) info.textContent = 'Banner: ' + (aktif ? aktif.name : '—')
+  if (typeof lapPerbaruiZoomBanner === 'function') lapPerbaruiZoomBanner()
   if (thumb) {
     thumb.replaceChildren()
     if (aktif && aktif.art) {
@@ -4826,6 +4827,42 @@ function bangunBannerLapangan() {
     }
   }
 }
+
+
+
+/* Geser banner dengan tombol panah (presisi, tanpa perlu menarik poster). */
+function lapGeserBanner(dx, dy) {
+  if (!bannerBounds) return
+  const kini = panBannerAktif() || { x: 0, y: 0 }
+  geserBanner(kini.x + dx, kini.y + dy)
+}
+for (const [id, dx, dy] of [['#lap-geser-kiri', -40, 0], ['#lap-geser-atas', 0, -40],
+  ['#lap-geser-bawah', 0, 40], ['#lap-geser-kanan', 40, 0]]) {
+  document.querySelector(id)?.addEventListener('click', () => lapGeserBanner(dx, dy))
+}
+
+/* Zoom banner di lembar mode lapangan (memakai state yang sama dengan slider desktop). */
+function lapPerbaruiZoomBanner() {
+  const teks = document.querySelector('#lap-zoom-teks')
+  if (teks) teks.textContent = Math.round(zoomBannerAktif() * 100) + '%'
+}
+
+document.querySelector('#lap-zoom-kecil')?.addEventListener('click', () => {
+  aturZoomBanner(Math.round(zoomBannerAktif() * 100) - 10)
+  lapPerbaruiZoomBanner()
+})
+document.querySelector('#lap-zoom-besar')?.addEventListener('click', () => {
+  aturZoomBanner(Math.round(zoomBannerAktif() * 100) + 10)
+  lapPerbaruiZoomBanner()
+})
+document.querySelector('#lap-zoom-reset')?.addEventListener('click', () => {
+  const salinan = { ...bannerPan }
+  delete salinan[template]
+  bannerPan = salinan
+  storeLocal(bannerPanKey, bannerPan)
+  render()
+  lapPerbaruiZoomBanner()
+})
 
 for (const tombol of document.querySelectorAll('#lap-banner-pilih [data-banner]')) {
   tombol.addEventListener('click', () => {
