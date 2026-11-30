@@ -47,7 +47,7 @@ function paintManualImage(context, image, f) {
   context.drawImage(manualLayer, x, 0)
 }
 
-function paintRepairHero(context, backdrop, image, logo, f, shift = 0, pan = null, warnaBanner = '') {
+function paintRepairHero(context, backdrop, image, logo, f, shift = 0, pan = null, warnaBanner = '', pudarBawah = false) {
   if (backdrop.manual) {
     paintManualImage(context, image, f)
     return
@@ -69,8 +69,16 @@ function paintRepairHero(context, backdrop, image, logo, f, shift = 0, pan = nul
   leftFade.addColorStop(1, dark + '00')
   const bottomFade = context.createLinearGradient(0, 340, 0, height)
   bottomFade.addColorStop(0, bright + '00')
-  bottomFade.addColorStop(.55, dark + '99')
-  bottomFade.addColorStop(1, dark)
+  if (pudarBawah) {
+    /* Mode "Warna latar": ujung bawah banner memudar ke transparan supaya tidak ada
+       batas warna yang terlihat — menyatu seperti gradasi foto. */
+    bottomFade.addColorStop(.45, dark + 'b3')
+    bottomFade.addColorStop(.75, dark + '59')
+    bottomFade.addColorStop(1, dark + '00')
+  } else {
+    bottomFade.addColorStop(.55, dark + '99')
+    bottomFade.addColorStop(1, dark)
+  }
 
   if (image) {
     drawFeathered(context, image, 245, 0, 835, height, { left: 620, bottom: 210, top: 46 }, pan)

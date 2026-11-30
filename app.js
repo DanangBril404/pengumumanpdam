@@ -310,8 +310,11 @@ let draft = null
 try { draft = JSON.parse(localStorage.getItem(storageKey)) } catch {}
 fonts = draft?.fonts && typeof draft.fonts === 'object' ? { ...draft.fonts } : {}
 baseColor = typeof draft?.baseColor === 'string' ? draft.baseColor : ''
-/* Warna banner (biru tua) pilihan pengguna; kosong = warna template. */
+/* Warna banner: 'asli' (bawaan template), 'latar' (ikut warna latar + memudar), 'custom' (pilih sendiri). */
 let warnaBanner = typeof draft?.warnaBanner === 'string' ? draft.warnaBanner : ''
+let bannerMode = ['asli', 'latar', 'custom'].includes(draft?.bannerMode)
+  ? draft.bannerMode
+  : (warnaBanner ? 'custom' : 'asli')
 /* Gradasi banner: 'menyatu' (dari warna latar), 'auto' (warna backend), 'manual'. */
 let gradasiMode = ['menyatu', 'auto', 'manual'].includes(draft?.gradasiMode) ? draft.gradasiMode : 'menyatu'
 let gradasiAtas = typeof draft?.gradasiAtas === 'string' ? draft.gradasiAtas : ''
@@ -1287,7 +1290,8 @@ function render() {
     ctx.save()
     if (LW > 1080) ctx.translate(LW - 1080, 0)
     paintRepairHero(ctx, backdrop, backdrop.manual ? manualImage : templateArtwork.get(template),
-      hiddenLayers.has('logo') ? null : logo, f, LW - 1080, panBannerAktif(), warnaBanner)
+      hiddenLayers.has('logo') ? null : logo, f, LW - 1080, panBannerAktif(),
+      warnaBannerEfektif(), bannerMode === 'latar')
     ctx.restore()
   }
   perbaruiDragBanner(backdrop, offset, posterScale, width, height)
@@ -1481,7 +1485,7 @@ function announcement(f) {
 }
 
 function save() {
-  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, warnaBanner, gradasiMode, gradasiAtas, gradasiBawah, posterSize, posterWidth, posterHeight, posterHeightAuto })) } catch {}
+  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, warnaBanner, bannerMode, gradasiMode, gradasiAtas, gradasiBawah, posterSize, posterWidth, posterHeight, posterHeightAuto })) } catch {}
 }
 
 /* Kolom yang hanya muncul sesuai pilihan: judul sendiri, judul & rincian penyebab. */
@@ -2051,23 +2055,91 @@ document.querySelector('#reset-base-color').addEventListener('click', () => {
   mediaStatus.textContent = 'Warna latar kembali mengikuti warna backend.'
 })
 
-/* ---------- Warna banner (biru tua) ---------- */
+/* ---------- Warna banner: Warna Asli / Warna latar / Custom ---------- */
 const bannerColorInput = document.querySelector('#banner-color')
+const bannerCustomRow = document.querySelector('#banner-custom-row')
+const bannerHint = document.querySelector('#banner-hint')
+
+function warnaBannerEfektif() {
+  if (bannerMode === 'asli') return ''
+  if (bannerMode === 'latar') return baseColor || backdrops[template]?.colors?.[0] || ''
+  return warnaBanner || ''
+}
+
+function perbaruiBanner() {
+  if (bannerCustomRow) bannerCustomRow.hidden = bannerMode !== 'custom'
+  if (bannerColorInput && bannerMode === 'custom') {
+    bannerColorInput.value = warnaBanner || baseColor || backdrops[template]?.colors?.[0] || '#0b2c4d'
+  }
+  const pasangan = {
+    asli: 'banner-mode-asli',
+    latar: 'banner-mode-latar',
+    custom: 'banner-mode-custom'
+  }
+  for (const [mode, id] of Object.entries(pasangan)) {
+    const tombol = document.querySelector('#' + id)
+    if (tombol) tombol.setAttribute('aria-pressed', String(mode === bannerMode))
+  }
+  if (bannerHint) {
+    bannerHint.textContent = bannerMode === 'asli'
+      ? 'Warna Asli: banner memakai warna bawaan template.'
+      : bannerMode === 'latar'
+        ? 'Warna latar: banner mengikuti warna latar, bagian bawahnya dibuat memudar agar tidak ada batas warna.'
+        : 'Custom warna: pilih warna banner sendiri lewat pemilih warna.'
+  }
+}
+
+function aturBannerMode(mode) {
+  bannerMode = mode
+  if (mode === 'latar' && bannerColorInput) {
+    bannerColorInput.value = baseColor || bannerColorInput.value
+  }
+  perbaruiBanner()
+  render()
+  save()
+  perbaruiGradasi()
+}
+
+for (const [mode, id] of [['asli', '#banner-mode-asli'], ['latar', '#banner-mode-latar'], ['custom', '#banner-mode-custom']]) {
+  document.querySelector(id)?.addEventListener('click', () => aturBannerMode(mode))
+}
+
 if (bannerColorInput) {
-  bannerColorInput.value = warnaBanner || '#0b2c4d'
   bannerColorInput.addEventListener('input', () => {
+    bannerMode = 'custom'
     warnaBanner = bannerColorInput.value
+    perbaruiBanner()
     render()
     save()
   })
 }
+
 document.querySelector('#reset-banner-color')?.addEventListener('click', () => {
   warnaBanner = ''
+  bannerMode = 'asli'
+  perbaruiBanner()
   render()
   save()
   perbaruiGradasi()
   mediaStatus.textContent = 'Warna banner kembali ke warna template.'
 })
+
+document.querySelector('#sesuaikan-banner-latar')?.addEventListener('click', () => {
+  const latar = baseColor || backdrops[template]?.colors?.[0] || ''
+  if (!latar) {
+    mediaStatus.textContent = 'Warna latar belum diatur. Pilih warna latar dulu.'
+    return
+  }
+  bannerMode = 'latar'
+  perbaruiBanner()
+  render()
+  save()
+  perbaruiGradasi()
+  mediaStatus.textContent = 'Warna banner disesuaikan dengan warna latar.'
+})
+
+/* Tampilkan keadaan awal tombol warna banner. */
+perbaruiBanner()
 
 /* ---------- Sumber gradasi banner ---------- */
 const gradasiModeInput = document.querySelector('#gradasi-mode')
@@ -2076,11 +2148,11 @@ const gradasiBawahInput = document.querySelector('#gradasi-bawah')
 const gradasiManualRow = document.querySelector('#gradasi-manual')
 const gradasiHint = document.querySelector('#gradasi-hint')
 function perbaruiGradasi() {
-  /* Tampilkan warna banner template saat pengguna belum memilih. */
-  if (bannerColorInput && !warnaBanner) {
-    const warnaTemplate = backdrops[template]?.colors?.[0]
-    bannerColorInput.value = warnaTemplate || '#0b2c4d'
+  /* Tampilkan warna banner yang sedang berlaku (hanya saat mode custom). */
+  if (bannerColorInput && bannerMode === 'custom') {
+    bannerColorInput.value = warnaBanner || baseColor || backdrops[template]?.colors?.[0] || '#0b2c4d'
   }
+  if (typeof perbaruiBanner === 'function') perbaruiBanner()
   gradasiModeInput.value = gradasiMode
   gradasiManualRow.hidden = gradasiMode !== 'manual'
   if (gradasiAtas) gradasiAtasInput.value = gradasiAtas
@@ -2641,7 +2713,7 @@ function buatTatanan(name, id = buatId()) {
     positions: structuredClone(blockPositions), layers: structuredClone(decorationLayers),
     sizes: structuredClone(blockSizes), hidden: [...hiddenLayers], gaya: structuredClone(gayaAset),
     /* Aset tampilan: warna banner & latar, gradasi, huruf, geser banner, dan media pekerjaan. */
-    warna: { baseColor, warnaBanner, gradasiMode, gradasiAtas, gradasiBawah },
+    warna: { baseColor, warnaBanner, bannerMode, gradasiMode, gradasiAtas, gradasiBawah },
     huruf: structuredClone(fonts),
     banner: structuredClone(bannerPan),
     media: ambilMediaTatanan(),
@@ -2770,13 +2842,17 @@ async function pakaiTatanan(id) {
   if (warna) {
     baseColor = typeof warna.baseColor === 'string' ? warna.baseColor : ''
     warnaBanner = typeof warna.warnaBanner === 'string' ? warna.warnaBanner : ''
+    bannerMode = ['asli', 'latar', 'custom'].includes(warna.bannerMode)
+      ? warna.bannerMode
+      : (warnaBanner ? 'custom' : 'asli')
     gradasiMode = ['menyatu', 'auto', 'manual'].includes(warna.gradasiMode) ? warna.gradasiMode : 'menyatu'
     gradasiAtas = typeof warna.gradasiAtas === 'string' ? warna.gradasiAtas : ''
     gradasiBawah = typeof warna.gradasiBawah === 'string' ? warna.gradasiBawah : ''
     if (baseColorInput) baseColorInput.value = baseColor || '#0b2c4d'
     if (bannerColorInput) {
-      bannerColorInput.value = warnaBanner || (backdrops[layout.template]?.colors?.[0] || '#0b2c4d')
+      bannerColorInput.value = warnaBanner || baseColor || (backdrops[layout.template]?.colors?.[0] || '#0b2c4d')
     }
+    if (typeof perbaruiBanner === 'function') perbaruiBanner()
     if (typeof perbaruiGradasi === 'function') perbaruiGradasi()
   }
   if (layout.huruf && typeof layout.huruf === 'object') {
@@ -4616,6 +4692,7 @@ document.querySelector('#lap-unduh-data')?.addEventListener('click', () => {
       magnetEnabled,
       baseColor,
       warnaBanner,
+      bannerMode,
       gradasiMode,
       gradasiAtas,
       gradasiBawah,

@@ -383,6 +383,9 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 .lap-aksi-kecil{justify-content:center;gap:6px}
 .lap-aksi-kecil .btn{flex:0 0 auto!important;padding:6px 11px!important;font-size:12px!important;
   line-height:1.2!important;border-radius:9px;font-weight:700;white-space:nowrap;min-height:0}
+
+.banner-mode-row{display:flex;gap:6px;flex-wrap:wrap}
+.banner-mode-row .chip{flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -429,11 +432,18 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 </div></details>
 </div>
-<details class="acc" data-acc="warna"><summary><span>4. Warna latar</span><i class="acc-chev" aria-hidden="true">›</i></summary><div class="acc-body">
+<details class="acc" data-acc="warna"><summary><span>4. Warna Banner</span><i class="acc-chev" aria-hidden="true">›</i></summary><div class="acc-body">
 <fieldset class="color-fields">
-<legend>Warna banner &amp; latar</legend>
-<div class="row"><label>Warna banner (biru tua)<input id="banner-color" type="color" value="#0b2c4d"></label><button class="btn" id="reset-banner-color" type="button">Warna banner asli</button></div>
-<p class="hint">Mengubah warna biru tua pada banner (area logo, judul, dan ilustrasi) tanpa mengubah ilustrasinya.</p>
+<legend>Warna Banner</legend>
+<div class="banner-mode-row" role="group" aria-label="Sumber warna banner">
+<button class="chip" type="button" id="banner-mode-asli" aria-pressed="true">Warna Asli</button>
+<button class="chip" type="button" id="banner-mode-latar" aria-pressed="false">Warna latar</button>
+<button class="chip" type="button" id="banner-mode-custom" aria-pressed="false">Custom warna</button>
+</div>
+<div class="row" id="banner-custom-row" hidden><label>Warna Banner<input id="banner-color" type="color" value="#0b2c4d"></label><button class="btn" id="reset-banner-color" type="button">Warna asli</button></div>
+<div class="row"><button class="btn" id="sesuaikan-banner-latar" type="button">Sesuaikan dengan warna latar</button></div>
+<p class="hint" id="banner-hint">Warna Asli memakai warna bawaan template. Warna latar menyamakan banner dengan warna latar dan bagian bawahnya dibuat memudar. Custom warna membuka pemilih warna.</p>
+<p class="hint" style="margin:2px 0 0"><strong>Warna latar &amp; gradasi</strong></p>
 <div class="row"><label>Warna latar<input id="base-color" type="color" value="#0b2c4d"></label><button class="btn" id="reset-base-color" type="button">Warna template</button></div>
 <div class="row"><label>Sumber gradasi banner<select id="gradasi-mode">
 <option value="menyatu">Menyatu dengan warna latar</option>
@@ -553,4 +563,4 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi lap-aksi-kecil"><button class="btn btn-kecil" id="lap-ubah-data" type="button">Ubah data</button><button class="btn btn-kecil" id="lap-unduh-data" type="button">Unduh data</button><button class="btn btn-kecil primary" id="lap-unduh" type="button">Unduh PNG</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202n"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202p"></script></body></html>
