@@ -2340,6 +2340,213 @@ function lepasVideo(item) {
   if (item.url) { try { URL.revokeObjectURL(item.url) } catch {} }
 }
 
+
+/* ---------- Kompres otomatis & pangkas video (maks 30 detik) ---------- */
+const BATAS_DURASI_VIDEO = 30
+const BATAS_BERKAS_VIDEO = 8 * 1024 * 1024
+const LEBAR_MAKS_VIDEO = 1280
+const BITRATE_VIDEO = 2500000
+
+function detikKeTeks(detik) {
+  const total = Math.max(0, Math.round(detik))
+  return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0')
+}
+
+/* Baca durasi & ukuran video tanpa mengunduh seluruh berkas. */
+function bacaInfoVideo(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const el = document.createElement('video')
+    el.preload = 'metadata'
+    el.muted = true
+    el.playsInline = true
+    el.setAttribute('playsinline', '')
+    let selesai = false
+    const bersih = () => { try { URL.revokeObjectURL(url) } catch {} }
+    const timer = setTimeout(() => {
+      if (selesai) return
+      selesai = true
+      bersih()
+      reject(new Error('Video terlalu lama dimuat. Coba berkas yang lebih kecil.'))
+    }, 45000)
+    el.addEventListener('loadedmetadata', () => {
+      if (selesai) return
+      selesai = true
+      clearTimeout(timer)
+      resolve({
+        url,
+        video: el,
+        duration: Number(el.duration) || 0,
+        width: el.videoWidth || 720,
+        height: el.videoHeight || 1280
+      })
+    }, { once: true })
+    el.addEventListener('error', () => {
+      if (selesai) return
+      selesai = true
+      clearTimeout(timer)
+      bersih()
+      reject(new Error('Video tidak dapat dibuka. Coba MP4 atau WebM lain.'))
+    }, { once: true })
+    el.src = url
+  })
+}
+
+/* Dialog pangkas: muncul bila video lebih dari 30 detik. */
+function mintaPangkasVideo(info) {
+  return new Promise(resolve => {
+    const kotak = document.querySelector('#pangkas-video')
+    const pratinjau = document.querySelector('#pangkas-pratinjau')
+    const mulaiEl = document.querySelector('#pangkas-mulai')
+    const selesaiEl = document.querySelector('#pangkas-selesai')
+    const ringkas = document.querySelector('#pangkas-ringkas')
+    const infoEl = document.querySelector('#pangkas-info')
+    const tombolPakai = document.querySelector('#pangkas-pakai')
+    const tombolBatal = document.querySelector('#pangkas-batal')
+    if (!kotak || !mulaiEl || !selesaiEl) {
+      resolve({ mulai: 0, selesai: Math.min(BATAS_DURASI_VIDEO, info.duration) })
+      return
+    }
+    const total = Math.max(1, Math.round(info.duration * 10) / 10)
+    if (infoEl) {
+      infoEl.textContent = 'Video ' + Math.round(info.duration) +
+        ' detik — maksimal ' + BATAS_DURASI_VIDEO + ' detik. Geser untuk memilih bagian yang dipakai.'
+    }
+    for (const el of [mulaiEl, selesaiEl]) {
+      el.min = '0'
+      el.max = String(total)
+      el.step = '0.5'
+    }
+    mulaiEl.value = '0'
+    selesaiEl.value = String(Math.min(BATAS_DURASI_VIDEO, total))
+    if (pratinjau) {
+      pratinjau.src = info.url
+      pratinjau.currentTime = 0
+    }
+    const perbarui = (sumber) => {
+      let mulai = Number(mulaiEl.value)
+      let selesai = Number(selesaiEl.value)
+      if (selesai - mulai > BATAS_DURASI_VIDEO) {
+        if (sumber === 'mulai') selesai = Math.min(total, mulai + BATAS_DURASI_VIDEO)
+        else mulai = Math.max(0, selesai - BATAS_DURASI_VIDEO)
+      }
+      if (selesai <= mulai) selesai = Math.min(total, mulai + 1)
+      mulaiEl.value = String(mulai)
+      selesaiEl.value = String(selesai)
+      if (ringkas) {
+        ringkas.textContent = detikKeTeks(mulai) + ' – ' + detikKeTeks(selesai) + ' · ' +
+          Math.round(selesai - mulai) + ' detik'
+      }
+      if (pratinjau) {
+        try { pratinjau.currentTime = mulai } catch {}
+      }
+      return { mulai, selesai }
+    }
+    mulaiEl.oninput = () => perbarui('mulai')
+    selesaiEl.oninput = () => perbarui('selesai')
+    perbarui('selesai')
+    const tutup = hasil => {
+      kotak.hidden = true
+      mulaiEl.oninput = null
+      selesaiEl.oninput = null
+      tombolPakai.onclick = null
+      tombolBatal.onclick = null
+      if (pratinjau) { try { pratinjau.pause() } catch {}; pratinjau.removeAttribute('src') }
+      resolve(hasil)
+    }
+    tombolPakai.onclick = () => tutup({ mulai: Number(mulaiEl.value), selesai: Number(selesaiEl.value) })
+    tombolBatal.onclick = () => tutup(null)
+    kotak.hidden = false
+  })
+}
+
+/* Rekam ulang video (potongan) ke kanvas: mengecilkan berkas sekaligus memangkas durasi. */
+async function kompresVideo(info, mulai, selesai, lapor = () => {}) {
+  const video = info.video
+  const durasi = Math.max(0.4, selesai - mulai)
+  const skala = Math.min(1, LEBAR_MAKS_VIDEO / Math.max(1, info.width))
+  const kanvas = document.createElement('canvas')
+  kanvas.width = Math.max(2, Math.round(info.width * skala / 2) * 2)
+  kanvas.height = Math.max(2, Math.round(info.height * skala / 2) * 2)
+  const ctx2 = kanvas.getContext('2d')
+  const aliran = kanvas.captureStream(30)
+  try {
+    const aliranAsli = video.captureStream ? video.captureStream()
+      : (video.mozCaptureStream ? video.mozCaptureStream() : null)
+    const trekSuara = aliranAsli ? aliranAsli.getAudioTracks()[0] : null
+    if (trekSuara) aliran.addTrack(trekSuara)
+  } catch {}
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+    .find(jenis => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(jenis))
+  if (!mime) throw new Error('Browser ini belum bisa mengompres video. Pakai Chrome terbaru.')
+  const potongan = []
+  const perekam = new MediaRecorder(aliran, {
+    mimeType: mime, videoBitsPerSecond: BITRATE_VIDEO, audioBitsPerSecond: 96000
+  })
+  perekam.ondataavailable = event => { if (event.data && event.data.size) potongan.push(event.data) }
+  const selesaiRekam = new Promise(res => { perekam.onstop = res })
+  video.muted = true
+  try { video.currentTime = mulai } catch {}
+  await new Promise(res => {
+    let beres = false
+    const lanjut = () => { if (!beres) { beres = true; res() } }
+    video.addEventListener('seeked', lanjut, { once: true })
+    setTimeout(lanjut, 800)
+  })
+  perekam.start(250)
+  try { await video.play() } catch {}
+  await new Promise(res => {
+    let beres = false
+    const lanjut = () => { if (!beres) { beres = true; res() } }
+    const gambar = () => {
+      if (video.readyState >= 2) ctx2.drawImage(video, 0, 0, kanvas.width, kanvas.height)
+      const lewat = (video.currentTime - mulai) / durasi
+      lapor(Math.max(0, Math.min(1, lewat)))
+      if (lewat >= 0.995 || video.ended) return lanjut()
+      requestAnimationFrame(gambar)
+    }
+    requestAnimationFrame(gambar)
+    setTimeout(lanjut, (durasi + 6) * 1000)
+  })
+  try { video.pause() } catch {}
+  perekam.stop()
+  await selesaiRekam
+  const jenisBlob = mime.split(';')[0]
+  return new Blob(potongan, { type: jenisBlob })
+}
+
+/* Jalur unggah video: pangkas bila > 30 detik, kompres bila berkas berat/beresolusi besar. */
+async function siapkanVideo(file, lapor = () => {}) {
+  const info = await bacaInfoVideo(file)
+  let mulai = 0
+  let selesai = info.duration
+  let dipangkas = false
+  if (info.duration > BATAS_DURASI_VIDEO + 0.4) {
+    const pilihan = await mintaPangkasVideo(info)
+    if (!pilihan) {
+      try { URL.revokeObjectURL(info.url) } catch {}
+      throw new Error('Pemilihan bagian video dibatalkan.')
+    }
+    mulai = pilihan.mulai
+    selesai = pilihan.selesai
+    dipangkas = true
+  }
+  const terlaluBesar = file.size > BATAS_BERKAS_VIDEO
+  const resolusiBesar = Math.max(info.width, info.height) > LEBAR_MAKS_VIDEO
+  if (!dipangkas && !terlaluBesar && !resolusiBesar) {
+    return { video: info.video, url: info.url, nama: file.name }
+  }
+  lapor('Mengompres video…')
+  const blob = await kompresVideo(info, mulai, selesai,
+    bagian => lapor('Mengompres video… ' + Math.round(bagian * 100) + '%'))
+  try { URL.revokeObjectURL(info.url) } catch {}
+  const namaBaru = file.name.replace(/\.[^.]+$/, '') + '-kompres.' + (blob.type.includes('mp4') ? 'mp4' : 'webm')
+  const berkasBaru = new File([blob], namaBaru, { type: blob.type })
+  const hasil = await loadVideoFile(berkasBaru)
+  hasil.nama = namaBaru
+  return hasil
+}
+
 function loadVideoFile(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
@@ -2369,7 +2576,7 @@ function loadVideoFile(file) {
       setTimeout(beres, 400)
     }, { once: true })
     el.addEventListener('error', () => gagal('Video tidak dapat dibuka. Coba MP4 atau WebM lain.'), { once: true })
-    setTimeout(() => gagal('Video terlalu lama dimuat. Coba berkas yang lebih kecil.'), 25000)
+    setTimeout(() => gagal('Video terlalu lama dimuat. Coba berkas yang lebih kecil.'), 45000)
   })
 }
 
@@ -3530,7 +3737,9 @@ for (const [index, input] of photoInputs.entries()) {
     input.value = ''
     try {
       const berkasVideo = TIPE_VIDEO.includes(file.type) || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name)
-      const media = berkasVideo ? await loadVideoFile(file) : await loadImageFile(file)
+      const media = berkasVideo
+        ? await siapkanVideo(file, pesan => { mediaStatus.textContent = pesan })
+        : await loadImageFile(file)
       if (revision !== photoRevisions[index]) { lepasVideo(media); return }
       lepasVideo(photos[index])
       photos[index] = media
@@ -4730,7 +4939,11 @@ async function lapUnggah(file, slot) {
   lapPesan('')
   try {
     const berkasVideo = TIPE_VIDEO.includes(file.type) || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name)
-    const media = berkasVideo ? await loadVideoFile(file) : await loadImageFile(file)
+    const lapor = pesan => {
+      const teks = document.querySelector('#lap-gelombang-teks')
+      if (teks) teks.textContent = pesan
+    }
+    const media = berkasVideo ? await siapkanVideo(file, lapor) : await loadImageFile(file)
     lepasVideo(photos[slot - 1])
     photos[slot - 1] = media
     namaMediaLap[slot - 1] = file.name
