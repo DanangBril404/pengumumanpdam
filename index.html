@@ -290,10 +290,65 @@ footer{color:#5a7a93}
 /* Popup tatanan di sisi kiri supaya tidak menutupi poster */
 .panel-tatanan{left:12px;top:70px;transform:none;width:min(360px,40vw)}
 @media (max-width:1200px){.panel-tatanan{width:min(320px,54vw)}}
+
+/* ===== Mode lapangan (mobile) ===== */
+.mode-field{font-size:15px;line-height:1;padding:5px 8px}
+body.mode-lapangan .panel-detail,body.mode-lapangan .panel-tatanan,body.mode-lapangan .popup-mini,
+body.mode-lapangan .preview .head,body.mode-lapangan .poster-tools,body.mode-lapangan .preset-layouts,
+body.mode-lapangan .layer-panel,body.mode-lapangan .layer-size-tools,body.mode-lapangan .tools,
+body.mode-lapangan footer,body.mode-lapangan .zoom-controls,body.mode-lapangan #poster-size{display:none!important}
+body.mode-lapangan .grid{display:block;padding:0}
+body.mode-lapangan .panel.preview{border:0;box-shadow:none;background:transparent;padding:0}
+body.mode-lapangan .preview-workspace{display:block;padding:0}
+body.mode-lapangan .stage{background:linear-gradient(180deg,#062a47,#0b4d7a);border-radius:0}
+body.mode-lapangan .poster-wrap{box-shadow:0 12px 30px #00000055}
+body.mode-lapangan{padding-bottom:96px}
+.lapangan{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#062a47e6,#0b4d7ad9);padding:12px;overflow:auto}
+.lapangan[hidden]{display:none}
+.lap-panel{width:min(520px,96vw);max-height:90vh;overflow:auto;background:linear-gradient(180deg,#ffffff,#f3fbff);
+  border-radius:18px;padding:14px;display:grid;gap:12px;box-shadow:0 24px 60px #062a4766}
+.lap-panel[hidden]{display:none}
+.lap-panel h2{margin:0;font-size:17px;color:var(--ink)}
+.lap-panel h3{margin:0 0 6px;font-size:13px;color:#0b4d7a;letter-spacing:.02em}
+.lap-grup{display:grid;gap:4px}
+.lap-pilihan{display:flex;flex-wrap:wrap;gap:7px}
+.lap-chip{background:#fff;border:1px solid #cfe4f2;border-radius:11px;padding:9px 12px;font-size:13px;
+  font-weight:600;color:var(--ink);text-align:left}
+.lap-chip[aria-pressed="true"]{background:var(--grad-blue);border-color:#0b4d7a;color:#fff}
+.lap-jam{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.lap-jam select{padding:9px 10px;font-size:14px}
+.lap-lanjut{width:100%;padding:12px;font-size:15px}
+.lap-teks{margin:0;font-size:14px;line-height:1.5;color:var(--ink);background:#eaf6fd;border:1px solid #cfe4f2;border-radius:12px;padding:10px}
+.lap-aksi{display:flex;gap:8px;flex-wrap:wrap}
+.lap-aksi .btn{flex:1 1 auto;padding:11px 12px;font-size:14px}
+.lap-slot{display:grid;gap:7px;border:1px dashed #a9ddec;border-radius:13px;padding:10px;background:#f7fdff}
+.lap-slot[hidden]{display:none}
+.lap-slot .btn{width:100%}
+.lap-nama{margin:0;font-size:12px;color:var(--muted);word-break:break-all}
+.lap-peringatan{margin:0;font-size:12.5px;color:#b91c1c;font-weight:600}
+.lap-peringatan[hidden]{display:none}
+/* Animasi gelombang air saat unggah */
+.lap-gelombang{position:relative;height:96px;border-radius:14px;overflow:hidden;background:#0b4d7a;display:grid;place-items:center;color:#fff}
+.lap-gelombang[hidden]{display:none}
+.lap-gelombang p{position:relative;z-index:3;font-size:13px;font-weight:700;margin:0;text-shadow:0 2px 8px #00000055}
+.lap-gelombang span{position:absolute;left:-40%;width:180%;height:180%;top:40%;border-radius:42%;background:#12b8c96b;animation:lap-ombak 3.2s linear infinite!important}
+.lap-gelombang span:nth-child(2){background:#0e6fd86b;animation-duration:4.6s!important;animation-direction:reverse!important}
+.lap-gelombang span:nth-child(3){background:#ffffff2e;animation-duration:6.2s!important}
+@keyframes lap-ombak{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+#lapangan-bar{position:fixed;left:0;right:0;bottom:0;z-index:96;padding:8px 10px 10px;
+  background:linear-gradient(180deg,#ffffffee,#e8f6fdf5);border-top:1px solid #cfe4f2;box-shadow:0 -8px 24px #062a4722}
+#lapangan-bar[hidden]{display:none}
+.lap-bar-isi{display:grid;gap:8px;max-width:760px;margin:0 auto}
+.lap-template{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.lap-template button{min-width:40px;height:40px;border-radius:11px;border:1px solid #cfe4f2;background:#fff;
+  font-weight:800;font-size:14px;color:var(--ink)}
+.lap-template button[aria-pressed="true"]{background:var(--grad-blue);border-color:#0b4d7a;color:#fff}
+.lap-template .lap-nav{background:#eaf6fd;font-size:15px}
 </style>
 </head>
 <body>
-<header class="topbar"><nav><span class="mark" aria-hidden="true">≈</span><div class="zoom-controls" role="group" aria-label="Zoom pratinjau desain"><button class="btn" id="zoom-out" type="button" aria-label="Perkecil pratinjau">−</button><output id="zoom-value" for="zoom-in zoom-out" aria-live="polite">100%</output><button class="btn" id="zoom-in" type="button" aria-label="Perbesar pratinjau">+</button><button class="btn" id="zoom-reset" type="button" title="Kembali ke ukuran pas">Pas</button></div><span class="size" id="poster-size">1080 × 1080 px</span></nav></header>
+<header class="topbar"><nav><span class="mark" aria-hidden="true">≈</span><div class="zoom-controls" role="group" aria-label="Zoom pratinjau desain"><button class="btn" id="zoom-out" type="button" aria-label="Perkecil pratinjau">−</button><output id="zoom-value" for="zoom-in zoom-out" aria-live="polite">100%</output><button class="btn" id="zoom-in" type="button" aria-label="Perbesar pratinjau">+</button><button class="btn" id="zoom-reset" type="button" title="Kembali ke ukuran pas">Pas</button></div><span class="size" id="poster-size">1080 × 1080 px</span><button class="btn icon-btn mode-field" id="mode-field" type="button" aria-pressed="false" title="Mode lapangan (mobile)" aria-label="Ganti tampilan desktop / mobile">📱</button></nav></header>
 <main>
 <div class="grid">
 <section class="panel panel-tatanan" id="panel-tatanan" role="dialog" aria-label="Tatanan tersimpan" aria-hidden="true"><div class="head"><span class="detail-grip" aria-hidden="true">⠿</span><h2>Tatanan tersimpan</h2><button class="btn icon-btn" id="tutup-tatanan" type="button" aria-label="Tutup tatanan" title="Tutup">✕</button></div>
@@ -420,4 +475,36 @@ footer{color:#5a7a93}
 <footer id="status" role="status">Data awal adalah contoh. Periksa penyebab, jadwal, dan wilayah terdampak sebelum dibagikan.</footer>
 </main>
 <div class="modal-backdrop" id="social-backdrop" hidden><div class="modal" id="social-dialog" role="dialog" aria-modal="true" aria-labelledby="social-dialog-title"><div class="modal-head"><h2 id="social-dialog-title">Sosial media</h2><button class="btn icon-btn" id="close-social-dialog" type="button" aria-label="Tutup">✕</button></div><div class="modal-body"><div class="social-layout"><div class="social-pane"><h3>Tampilan di poster</h3><p class="hint">Centang yang ditampilkan, tarik untuk mengubah urutan gelembung.</p><div class="social-list" id="social-list"></div><label class="size-field"><span>Ukuran huruf <output id="social-font-value" for="social-font-size">100%</output></span><input id="social-font-size" type="range" min="70" max="150" step="5" value="100" aria-label="Ukuran huruf media sosial"></label><p class="hint">Besar/kecil kotak: tarik bulatan di sudut kanan-bawah gelembung Media sosial pada pratinjau.</p></div><div class="social-pane"><h3>Akun</h3><p class="hint">Tulis sendiri teks tiap akun (ketikan manual).</p><div class="social-accounts" id="social-accounts"></div></div></div><div class="modal-actions"><button class="btn" id="social-reset" type="button">Kembalikan bawaan</button><button class="btn primary" id="social-done" type="button">Selesai</button></div></div></div></div><div class="font-menu" id="font-menu" role="menu" aria-label="Pilih font" hidden></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201y"></script></body></html>
+<div id="lapangan" class="lapangan" hidden>
+<section class="lap-panel" id="lap-1">
+<h2>Pengumuman lapangan</h2>
+<section class="lap-grup"><h3>1. Jenis Pengumuman</h3><div class="lap-pilihan" id="lap-jenis"></div></section>
+<section class="lap-grup"><h3>2. Penyebab gangguan</h3><div class="lap-pilihan" id="lap-penyebab"></div></section>
+<section class="lap-grup"><h3>3. Mulai pengerjaan</h3><div class="lap-pilihan" id="lap-tanggal"></div>
+<label class="lap-jam">Jam mulai<select id="lap-waktu"></select></label></section>
+<button class="btn primary lap-lanjut" id="lap-lanjut-1" type="button">Lanjut</button>
+</section>
+<section class="lap-panel" id="lap-2" hidden>
+<h2>Imbauan pelanggan</h2>
+<p class="lap-teks" id="lap-imbauan"></p>
+<textarea id="lap-imbauan-edit" rows="4" hidden></textarea>
+<div class="lap-aksi"><button class="btn" id="lap-kembali-2" type="button">Kembali</button><button class="btn" id="lap-edit-imbauan" type="button">Edit</button><button class="btn primary" id="lap-lanjut-2" type="button">Lanjutkan</button></div>
+</section>
+<section class="lap-panel" id="lap-3" hidden>
+<h2>Media pengerjaan</h2>
+<div class="lap-pilihan" id="lap-jumlah-media"><button class="lap-chip" type="button" data-media="1" aria-pressed="false">1 media</button><button class="lap-chip" type="button" data-media="2" aria-pressed="false">2 media</button></div>
+<div class="lap-slot" id="lap-slot-1" hidden><strong>Media 1</strong><button class="btn primary" type="button" data-slot="1" data-kamera="1">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="1" data-kamera="0">Pilih dari galeri</button><p class="lap-nama" id="lap-nama-1">Belum ada media</p></div>
+<div class="lap-slot" id="lap-slot-2" hidden><strong>Media 2</strong><button class="btn primary" type="button" data-slot="2" data-kamera="1">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="2" data-kamera="0">Pilih dari galeri</button><p class="lap-nama" id="lap-nama-2">Belum ada media</p></div>
+<div class="lap-gelombang" id="lap-gelombang" hidden><span></span><span></span><span></span><p id="lap-gelombang-teks">Memproses media…</p></div>
+<p class="lap-peringatan" id="lap-peringatan" hidden></p>
+<div class="lap-aksi"><button class="btn" id="lap-kembali-3" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-3" type="button">Lanjut</button></div>
+<input id="lap-file" type="file" accept="image/*,video/*" hidden>
+</section>
+<section class="lap-panel" id="lap-4" hidden>
+<h2>Desain poster</h2>
+<p class="lap-teks">Pilih template di bawah poster, lalu unduh.</p>
+</section>
+</div>
+<div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-template" id="lap-template"></div>
+<div class="lap-aksi"><button class="btn" id="lap-ubah-data" type="button">Ubah data</button><button class="btn primary" id="lap-unduh" type="button">Unduh PNG</button></div></div></div>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202b"></script></body></html>

@@ -4049,3 +4049,328 @@ document.querySelector('#ya-hapus')?.addEventListener('click', () => {
   statusPopupTatanan('Tatanan "' + (item?.name || 'tanpa nama') + '" dihapus.')
   if (!savedLayouts.length) bukaDaftarHapus(false)
 })
+
+/* ---------- Mode lapangan (mobile): wizard cepat ---------- */
+const modeFieldBtn = document.querySelector('#mode-field')
+const lapanganEl = document.querySelector('#lapangan')
+const lapBarEl = document.querySelector('#lapangan-bar')
+const lapFileInput = document.querySelector('#lap-file')
+const lapGelombang = document.querySelector('#lap-gelombang')
+const lapPeringatan = document.querySelector('#lap-peringatan')
+const lapTemplateEl = document.querySelector('#lap-template')
+const namaMediaLap = ['', '']
+let modeLapangan = false
+let lapLangkah = 1
+let lapJumlahMedia = 1
+let lapHalamanTemplate = 0
+let lapSlotAktif = 0
+let lapLanjutSekali = false
+
+try { modeLapangan = localStorage.getItem('kabar-air-mode-lapangan') === 'true' } catch {}
+
+function lapPanel(n) {
+  return document.querySelector('#lap-' + n)
+}
+
+function lapTampilkan(n) {
+  lapLangkah = n
+  /* Langkah 4 = poster penuh: overlay ditutup, hanya bar template di bawah poster. */
+  for (const nomor of [1, 2, 3, 4]) {
+    const panel = lapPanel(nomor)
+    if (panel) panel.hidden = nomor !== n || n === 4
+  }
+  if (lapanganEl) lapanganEl.hidden = !(modeLapangan && n !== 4)
+  if (lapBarEl) lapBarEl.hidden = !(modeLapangan && n === 4)
+  if (n === 4) {
+    render()
+    bangunTemplateLapangan()
+  }
+}
+
+function lapChip(label, aktif, saatKlik) {
+  const tombol = document.createElement('button')
+  tombol.type = 'button'
+  tombol.className = 'lap-chip'
+  tombol.textContent = label
+  tombol.setAttribute('aria-pressed', String(Boolean(aktif)))
+  tombol.addEventListener('click', () => {
+    saatKlik()
+    for (const saudara of tombol.parentElement.querySelectorAll('.lap-chip')) {
+      if (saudara !== tombol) saudara.setAttribute('aria-pressed', 'false')
+    }
+    tombol.setAttribute('aria-pressed', 'true')
+  })
+  return tombol
+}
+
+function setNilai(nama, nilai) {
+  const isi = form.elements[nama]
+  if (!isi) return
+  isi.value = nilai
+  isi.dispatchEvent(new Event('input', { bubbles: true }))
+  isi.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+function bangunPilihanLapangan() {
+  /* 1. Jenis pengumuman */
+  const jenis = document.querySelector('#lap-jenis')
+  if (jenis) {
+    jenis.replaceChildren()
+    const pilihJenis = form.elements.type
+    for (const opsi of [...pilihJenis.options]) {
+      jenis.append(lapChip(opsi.textContent, opsi.value === pilihJenis.value, () => setNilai('type', opsi.value)))
+    }
+  }
+  /* 2. Penyebab gangguan */
+  const penyebab = document.querySelector('#lap-penyebab')
+  if (penyebab) {
+    penyebab.replaceChildren()
+    const pilihPenyebab = form.elements.cause
+    const daftar = [...pilihPenyebab.options]
+    for (const opsi of daftar.slice(0, 12)) {
+      penyebab.append(lapChip(opsi.textContent, opsi.value === pilihPenyebab.value, () => setNilai('cause', opsi.value)))
+    }
+  }
+  /* 3. Mulai pengerjaan */
+  const tanggal = document.querySelector('#lap-tanggal')
+  if (tanggal) {
+    tanggal.replaceChildren()
+    const sekarang = new Date()
+    const iso = (d) => d.toISOString().slice(0, 10)
+    const hari = (tambah) => { const d = new Date(sekarang); d.setDate(d.getDate() + tambah); return iso(d) }
+    const aktifTanggal = form.elements.startDate.value
+    for (const [label, nilai] of [['Hari ini', hari(0)], ['Besok', hari(1)], ['Lusa', hari(2)]]) {
+      tanggal.append(lapChip(label, aktifTanggal === nilai, () => setNilai('startDate', nilai)))
+    }
+  }
+  const waktu = document.querySelector('#lap-waktu')
+  if (waktu) {
+    if (!waktu.options.length) {
+      for (let jam = 0; jam < 24; jam++) {
+        for (const menit of ['00', '30']) {
+          const nilai = String(jam).padStart(2, '0') + ':' + menit
+          waktu.add(new Option(nilai, nilai))
+        }
+      }
+    }
+    if (form.elements.startTime.value) waktu.value = form.elements.startTime.value
+    waktu.onchange = () => setNilai('startTime', waktu.value)
+  }
+}
+
+/* Langkah 2: imbauan */
+function lapTampilkanImbauan() {
+  const teks = document.querySelector('#lap-imbauan')
+  const sunting = document.querySelector('#lap-imbauan-edit')
+  const isi = form.elements.advice.value || 'Belum ada imbauan.'
+  if (teks) { teks.textContent = isi; teks.hidden = false }
+  if (sunting) {
+    sunting.value = form.elements.advice.value
+    sunting.hidden = true
+  }
+}
+
+/* Langkah 3: media pengerjaan */
+function lapPerbaruiMedia() {
+  const jumlah = Number(form.elements.photoLayout.value) || 0
+  lapJumlahMedia = jumlah
+  for (const tombol of document.querySelectorAll('#lap-jumlah-media .lap-chip')) {
+    tombol.setAttribute('aria-pressed', String(Number(tombol.dataset.media) === jumlah))
+  }
+  for (const nomor of [1, 2]) {
+    const slot = document.querySelector('#lap-slot-' + nomor)
+    if (slot) slot.hidden = nomor > jumlah
+    const nama = document.querySelector('#lap-nama-' + nomor)
+    if (nama) {
+      const isi = photos[nomor - 1]
+      nama.textContent = isi
+        ? (namaMediaLap[nomor - 1] || (isi.tagName === 'VIDEO' ? 'Video siap dipakai' : 'Foto siap dipakai'))
+        : 'Belum ada media'
+    }
+  }
+}
+
+function lapPesan(pesan) {
+  if (!lapPeringatan) return
+  lapPeringatan.textContent = pesan
+  lapPeringatan.hidden = !pesan
+}
+
+async function lapUnggah(file, slot) {
+  if (!file) return
+  if (lapGelombang) {
+    const teks = document.querySelector('#lap-gelombang-teks')
+    if (teks) teks.textContent = 'Memproses ' + (file.type.startsWith('video') ? 'video' : 'foto') + '…'
+    lapGelombang.hidden = false
+  }
+  lapPesan('')
+  try {
+    const berkasVideo = TIPE_VIDEO.includes(file.type) || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name)
+    const media = berkasVideo ? await loadVideoFile(file) : await loadImageFile(file)
+    lepasVideo(photos[slot - 1])
+    photos[slot - 1] = media
+    namaMediaLap[slot - 1] = file.name
+    if (removePhotos[slot - 1]) removePhotos[slot - 1].hidden = false
+    mediaStatus.textContent = 'Media ' + slot + ' ditambahkan dari mode lapangan.'
+    render()
+    if (typeof perbaruiKontrolVideo === 'function') perbaruiKontrolVideo()
+  } catch (error) {
+    lapPesan(error.message)
+  } finally {
+    if (lapGelombang) lapGelombang.hidden = true
+    lapPerbaruiMedia()
+  }
+}
+
+/* Langkah 4: deretan tombol template 1..7 + > */
+function daftarTemplateLapangan() {
+  return Object.keys(backdrops)
+}
+
+function bangunTemplateLapangan() {
+  if (!lapTemplateEl) return
+  lapTemplateEl.replaceChildren()
+  const daftar = daftarTemplateLapangan()
+  const mulai = lapHalamanTemplate * 7
+  const potong = daftar.slice(mulai, mulai + 7)
+  if (lapHalamanTemplate > 0) {
+    const mundur = document.createElement('button')
+    mundur.type = 'button'
+    mundur.className = 'lap-nav'
+    mundur.textContent = '‹'
+    mundur.setAttribute('aria-label', 'Template sebelumnya')
+    mundur.addEventListener('click', () => { lapHalamanTemplate = Math.max(0, lapHalamanTemplate - 1); bangunTemplateLapangan() })
+    lapTemplateEl.append(mundur)
+  }
+  potong.forEach((id, index) => {
+    const tombol = document.createElement('button')
+    tombol.type = 'button'
+    tombol.textContent = String(mulai + index + 1)
+    tombol.title = backdrops[id]?.name || id
+    tombol.setAttribute('aria-pressed', String(id === template))
+    tombol.addEventListener('click', () => {
+      /* Template bawaan/server cukup selectBuiltin; hanya template unggahan yang perlu decode. */
+      if (customTemplates.some(item => item.id === id)) selectCustom(id)
+      else selectBuiltin(id)
+      setTimeout(bangunTemplateLapangan, 80)
+    })
+    lapTemplateEl.append(tombol)
+  })
+  if (mulai + 7 < daftar.length) {
+    const maju = document.createElement('button')
+    maju.type = 'button'
+    maju.className = 'lap-nav'
+    maju.textContent = '›'
+    maju.setAttribute('aria-label', 'Template berikutnya')
+    maju.addEventListener('click', () => { lapHalamanTemplate += 1; bangunTemplateLapangan() })
+    lapTemplateEl.append(maju)
+  }
+}
+
+function aturModeLapangan(aktif) {
+  modeLapangan = aktif
+  document.body.classList.toggle('mode-lapangan', aktif)
+  if (lapanganEl) lapanganEl.hidden = !aktif
+  if (lapBarEl) lapBarEl.hidden = !(aktif && lapLangkah === 4)
+  if (modeFieldBtn) {
+    modeFieldBtn.textContent = aktif ? '🖥' : '📱'
+    modeFieldBtn.title = aktif ? 'Kembali ke tampilan desktop' : 'Mode lapangan (mobile)'
+    modeFieldBtn.setAttribute('aria-pressed', String(aktif))
+  }
+  try { localStorage.setItem('kabar-air-mode-lapangan', String(aktif)) } catch {}
+  if (aktif) {
+    bangunPilihanLapangan()
+    lapTampilkan(1)
+    render()
+  }
+}
+
+modeFieldBtn?.addEventListener('click', () => aturModeLapangan(!modeLapangan))
+
+document.querySelector('#lap-lanjut-1')?.addEventListener('click', () => {
+  lapTampilkanImbauan()
+  lapTampilkan(2)
+})
+
+document.querySelector('#lap-kembali-2')?.addEventListener('click', () => lapTampilkan(1))
+
+document.querySelector('#lap-edit-imbauan')?.addEventListener('click', () => {
+  const teks = document.querySelector('#lap-imbauan')
+  const sunting = document.querySelector('#lap-imbauan-edit')
+  if (!sunting) return
+  const tombolEdit = document.querySelector('#lap-edit-imbauan')
+  const terbuka = !sunting.hidden
+  if (terbuka) {
+    setNilai('advice', sunting.value)
+    lapTampilkanImbauan()
+    if (tombolEdit) tombolEdit.textContent = 'Edit'
+    return
+  }
+  sunting.hidden = false
+  if (teks) teks.hidden = true
+  if (tombolEdit) tombolEdit.textContent = 'Simpan'
+  sunting.focus()
+})
+
+document.querySelector('#lap-lanjut-2')?.addEventListener('click', () => {
+  const sunting = document.querySelector('#lap-imbauan-edit')
+  if (sunting && !sunting.hidden) setNilai('advice', sunting.value)
+  lapPerbaruiMedia()
+  lapPesan('')
+  lapLanjutSekali = false
+  lapTampilkan(3)
+})
+
+document.querySelector('#lap-kembali-3')?.addEventListener('click', () => lapTampilkan(2))
+
+for (const tombol of document.querySelectorAll('#lap-jumlah-media .lap-chip')) {
+  tombol.addEventListener('click', () => {
+    setNilai('photoLayout', tombol.dataset.media)
+    lapPerbaruiMedia()
+    lapPesan('')
+    lapLanjutSekali = false
+  })
+}
+
+for (const tombol of document.querySelectorAll('#lap-slot [data-slot]')) {
+  tombol.addEventListener('click', () => {
+    lapSlotAktif = Number(tombol.dataset.slot)
+    if (!lapFileInput) return
+    if (tombol.dataset.kamera === '1') lapFileInput.setAttribute('capture', 'environment')
+    else lapFileInput.removeAttribute('capture')
+    lapFileInput.value = ''
+    lapFileInput.click()
+  })
+}
+
+lapFileInput?.addEventListener('change', () => {
+  const file = lapFileInput.files?.[0]
+  if (file && lapSlotAktif) lapUnggah(file, lapSlotAktif)
+})
+
+document.querySelector('#lap-lanjut-3')?.addEventListener('click', () => {
+  const jumlah = Number(form.elements.photoLayout.value) || 0
+  const terisi = [1, 2].slice(0, jumlah).filter(nomor => photos[nomor - 1]).length
+  if (jumlah && terisi < jumlah) {
+    const kurang = jumlah - terisi
+    if (!lapLanjutSekali) {
+      lapLanjutSekali = true
+      lapPesan(kurang + ' media belum terisi. Ketuk "Lanjut" sekali lagi untuk melanjutkan tanpa media lengkap.')
+      return
+    }
+  }
+  lapLanjutSekali = false
+  lapPesan('')
+  lapTampilkan(4)
+})
+
+document.querySelector('#lap-ubah-data')?.addEventListener('click', () => {
+  bangunPilihanLapangan()
+  lapTampilkan(1)
+})
+
+document.querySelector('#lap-unduh')?.addEventListener('click', () => {
+  document.querySelector('#download')?.click()
+})
+
+if (modeLapangan) aturModeLapangan(true)
