@@ -129,7 +129,10 @@ const formalFonts = {
   cambria: { name: 'Cambria', stack: 'Cambria, Georgia, serif', group: 'Berkait (serif)' },
   garamond: { name: 'Garamond', stack: 'Garamond, "Palatino Linotype", serif', group: 'Berkait (serif)' },
   palatino: { name: 'Palatino', stack: '"Palatino Linotype", "Book Antiqua", Palatino, serif', group: 'Berkait (serif)' },
-  bookman: { name: 'Bookman', stack: '"Bookman Old Style", Georgia, serif', group: 'Berkait (serif)' }
+  bookman: { name: 'Bookman', stack: '"Bookman Old Style", Georgia, serif', group: 'Berkait (serif)' },
+  baloo: { name: 'Baloo 2', stack: '"Baloo 2", "Fredoka", system-ui, sans-serif', group: 'Bubble / bulat' },
+  fredoka: { name: 'Fredoka', stack: 'Fredoka, "Baloo 2", system-ui, sans-serif', group: 'Bubble / bulat' },
+  nunito: { name: 'Nunito', stack: 'Nunito, "DM Sans", system-ui, sans-serif', group: 'Bulat halus' }
 }
 const fontLabels = {
   title: 'Judul', extra: 'Teks tambahan', note: 'Rincian penyebab',
@@ -139,6 +142,19 @@ const fontLabels = {
 const canvas = document.querySelector('#poster')
 const ctx = canvas.getContext('2d')
 const status = document.querySelector('#status')
+
+/* Font bubble (Baloo 2/Fredoka/Nunito) diunduh dari server sendiri. Kanvas
+   menggambar dengan font yang belum siap akan jatuh ke font cadangan, jadi
+   tunggu selesai lalu gambar ulang. */
+const fontSiap = (() => {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve(false)
+  const daftar = ['800 64px "Baloo 2"', '700 64px "Baloo 2"', '600 64px Fredoka',
+    '700 64px Fredoka', '700 64px Nunito', '800 64px Nunito']
+  return Promise.all(daftar.map(teks => document.fonts.load(teks).catch(() => null)))
+    .then(() => true)
+    .catch(() => false)
+})()
+fontSiap.then(ok => { if (ok) { try { render(); showSavedLayouts(tatananAktifId || '') } catch {} } })
 let agency = 'Perumda Air Minum Kota Magelang'
 /* Identitas dari back office (menu “Identitas & Video”): logo & backsound video. */
 let logoKustom = ''
@@ -148,7 +164,7 @@ let backsoundNama = ''
 let gayaAset = readStorage('kabar-air-gaya-aset', {}) || {}
 let gayaAktif = null
 const WARNA_OUTLINE_BAWAAN = '#0b2943'
-const gayaBawaan = { size: 100, color: '', bg: '', outline: false, outlineColor: WARNA_OUTLINE_BAWAAN, outlineWidth: 2 }
+const gayaBawaan = { size: 100, color: '', bg: '', outline: false, outlineColor: WARNA_OUTLINE_BAWAAN, outlineWidth: 2, bubble: false }
 
 function gayaUntuk(id) {
   const simpan = (id && gayaAset[id]) || {}
@@ -190,6 +206,51 @@ if (readStorage('kabar-air-gaya-versi', '') !== '2') {
 function skalaHuruf(id) {
   const nilai = Number(gayaUntuk(id).size)
   return Math.max(0.5, Math.min(2, (Number.isFinite(nilai) ? nilai : 100) / 100))
+}
+
+/* Huruf gaya "bubble": isi bergradasi, dinding 3D, outline tebal membulat,
+   kilau atas, dan bayangan — meniru judul poster balon tanpa aset gambar. */
+function gambarBubble(teks, x, y, ukuran, gaya, warna) {
+  const isi = /^#[0-9a-f]{6}$/i.test(gaya.color || '') ? gaya.color : warna
+  const gelap = gaya.outlineColor || WARNA_OUTLINE_BAWAAN
+  const tebal = Math.min(26, Math.max(3, (Number(gaya.outlineWidth) || 3) * ukuran / 12))
+  const dinding = Math.max(3, ukuran * 0.12)
+  const grad = ctx.createLinearGradient(0, y - ukuran * 0.88, 0, y + ukuran * 0.18)
+  grad.addColorStop(0, gaya.grad1 || '#fffdf0')
+  grad.addColorStop(0.42, isi)
+  grad.addColorStop(1, gaya.grad2 || '#f2994a')
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.miterLimit = 2
+  /* 1. dinding 3D + bayangan lembut */
+  ctx.shadowColor = 'rgba(5, 22, 38, .5)'
+  ctx.shadowBlur = Math.max(2, ukuran * 0.1)
+  ctx.shadowOffsetY = Math.max(2, ukuran * 0.09)
+  ctx.fillStyle = gelap
+  for (let i = Math.round(dinding); i >= 1; i--) ctx.fillText(teks, x, y + i)
+  ctx.strokeStyle = gelap
+  ctx.lineWidth = Math.max(2, tebal * 0.55)
+  ctx.strokeText(teks, x, y + dinding)
+  /* 2. outline tajam di sekeliling huruf */
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
+  ctx.lineWidth = tebal
+  ctx.strokeText(teks, x, y)
+  /* 2b. rim terang tipis di dalam outline supaya huruf terpisah tegas */
+  ctx.strokeStyle = 'rgba(255, 249, 219, .92)'
+  ctx.lineWidth = Math.max(1.5, tebal * 0.32)
+  ctx.strokeText(teks, x, y)
+  /* 3. isi bergradasi */
+  ctx.fillStyle = grad
+  ctx.fillText(teks, x, y)
+  /* 4. kilau atas ala balon */
+  const kilau = ctx.createLinearGradient(0, y - ukuran * 0.74, 0, y - ukuran * 0.06)
+  kilau.addColorStop(0, 'rgba(255,255,255,.5)')
+  kilau.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = kilau
+  ctx.fillText(teks, x, y)
+  ctx.restore()
 }
 
 function outlineTeks(teks, x, y, gaya) {
@@ -871,6 +932,7 @@ function label(text, x, y, size, color, weight = 700) {
   const gaya = gayaAktif ? gayaUntuk(gayaAktif) : null
   if (gaya) size = Math.max(6, Math.round(size * skalaHuruf(gayaAktif)))
   typeface(size, weight)
+  if (gaya && gaya.bubble) { gambarBubble(text, x, y, size, gaya, color); return }
   if (gaya && gaya.outline) outlineTeks(text, x, y, gaya)
   ctx.fillStyle = gaya && gaya.color ? gaya.color : color
   ctx.fillText(text, x, y)
@@ -885,6 +947,7 @@ function labelFit(text, x, y, size, color, weight, maxWidth) {
     ukuran -= 1
     typeface(ukuran, weight)
   }
+  if (gaya && gaya.bubble) { gambarBubble(text, x, y, ukuran, gaya, color); return }
   if (gaya && gaya.outline) outlineTeks(text, x, y, gaya)
   ctx.fillStyle = gaya && gaya.color ? gaya.color : color
   ctx.fillText(text, x, y)
@@ -2821,6 +2884,7 @@ const layerFontSize = document.querySelector('#layer-font-size')
 const layerFontValue = document.querySelector('#layer-font-value')
 const layerFontColor = document.querySelector('#layer-font-color')
 const resetFontColor = document.querySelector('#reset-font-color')
+const layerBubble = document.querySelector('#layer-bubble')
 const layerOutline = document.querySelector('#layer-outline')
 const layerOutlineColor = document.querySelector('#layer-outline-color')
 const layerOutlineWidth = document.querySelector('#layer-outline-width')
@@ -2872,6 +2936,7 @@ function syncLayerSize() {
   layerBoxColor.disabled = resetBoxColor.disabled = !bisaWarnaKotak
   layerFontSize.disabled = layerFontColor.disabled = resetFontColor.disabled = layerOutline.disabled =
     layerOutlineColor.disabled = layerOutlineWidth.disabled = !bisaHuruf
+  if (layerBubble) layerBubble.disabled = !bisaHuruf
   layerBoxColor.value = /^#[0-9a-f]{6}$/i.test(gaya.bg || '') ? gaya.bg : WARNA_KOTAK_BAWAAN[id] || '#ffffff'
   layerBoxColor.title = gaya.bg ? 'Warna kotak: ' + gaya.bg : 'Warna kotak bawaan desain'
   layerFontSize.value = String(gaya.size)
@@ -2879,6 +2944,7 @@ function syncLayerSize() {
   layerFontColor.value = /^#[0-9a-f]{6}$/i.test(gaya.color) ? gaya.color : '#ffffff'
   layerFontColor.title = gaya.color ? 'Warna huruf: ' + gaya.color : 'Warna huruf asli (belum diubah)'
   layerOutline.checked = !!gaya.outline
+  if (layerBubble) layerBubble.checked = !!gaya.bubble
   layerOutlineColor.value = /^#[0-9a-f]{6}$/i.test(gaya.outlineColor) ? gaya.outlineColor : WARNA_OUTLINE_BAWAAN
   layerOutlineWidth.value = String(gaya.outlineWidth || 2)
   layerOutlineValue.textContent = String(gaya.outlineWidth || 2)
@@ -3119,6 +3185,7 @@ resetFontColor.addEventListener('click', () => ubahGayaHuruf({ color: '' }))
 layerBoxColor.addEventListener('input', () => ubahGayaHuruf({ bg: layerBoxColor.value }))
 resetBoxColor.addEventListener('click', () => ubahGayaHuruf({ bg: '' }))
 layerOutline.addEventListener('change', () => ubahGayaHuruf({ outline: layerOutline.checked }))
+layerBubble?.addEventListener('change', () => ubahGayaHuruf({ bubble: layerBubble.checked }))
 layerOutlineColor.addEventListener('input', () => ubahGayaHuruf({ outlineColor: layerOutlineColor.value }))
 layerOutlineWidth.addEventListener('input', () => {
   layerOutlineValue.textContent = layerOutlineWidth.value
@@ -3995,6 +4062,7 @@ document.querySelector('#reset-poster-positions').addEventListener('click', () =
 
 
 document.querySelector('#download').addEventListener('click', async () => {
+  await fontSiap
   const requestedTemplate = template
   const visibleDecorations = decorationLayers.filter(layer => !hiddenLayers.has(layer.id))
   await Promise.all([loadTemplateArtwork(requestedTemplate), ...visibleDecorations.map(loadDecorationLayer)])

@@ -8,7 +8,11 @@ const backdrops = {
   night: { name: 'Perbaikan Malam', art: 'pipe-night.webp', colors: ['#171d37', '#374775', '#ffe29b'] },
   replacement: { name: 'Penggantian Pipa', art: 'pipe-replacement.webp', colors: ['#0c333d', '#20747a', '#bdf9ff'] },
   panel: { name: 'Panel Listrik', art: 'electrical-panel.webp', colors: ['#21243a', '#51476d', '#ffe2a2'], electrical: true },
-  power: { name: 'Jaringan Listrik', art: 'electrical-network.webp', colors: ['#262440', '#485889', '#ffe7a6'], electrical: true }
+  power: { name: 'Jaringan Listrik', art: 'electrical-network.webp', colors: ['#262440', '#485889', '#ffe7a6'], electrical: true },
+  'natural-sky': { name: 'Alam — Langit & Air', art: 'natural-sky.webp', colors: ['#0d3b66', '#2a9d8f', '#ffe6a7'], animation: 'water' },
+  'natural-valley': { name: 'Alam — Lembah Hijau', art: 'natural-valley.webp', colors: ['#123c2f', '#2f7d5c', '#ffe9b0'] },
+  'natural-snow': { name: 'Alam — Pegunungan', art: 'natural-snow.webp', colors: ['#123a5e', '#3f7fb0', '#fff3c4'] },
+  'natural-coast': { name: 'Alam — Pesisir', art: 'natural-coast.webp', colors: ['#0b3550', '#2c7da0', '#ffe8b8'] }
 }
 
 /* Warna dasar pilihan pengguna: gelapkan/terangkan satu warna hex. */
