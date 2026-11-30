@@ -623,8 +623,10 @@ function renderBlock(id, x, y, width, height, draw) {
   style.width = (Math.min(canvas.width, left + width * posterScale) - Math.max(0, left)) / canvas.width * 100 + '%'
   style.height = (Math.min(canvas.height, top + height * posterScale) - Math.max(0, top)) / canvas.height * 100 + '%'
   entry.handle.hidden = lockedLayers.has(id)
+  entry.handle.dataset.selected = String(selectedDecorationId === id)
   if (entry.grip) {
-    const bisa = bisaAturUkuran(id) && !lockedLayers.has(id)
+    /* Hanya aset yang sedang dipilih yang menampilkan bulatan ukuran. */
+    const bisa = bisaAturUkuran(id) && !lockedLayers.has(id) && selectedDecorationId === id
     entry.grip.hidden = !bisa
     if (bisa) {
       const gx = transform.e + (kotakX + width) * posterScale
@@ -1278,7 +1280,7 @@ function render() {
   const footerTop = height / posterScale - footerHeight - 31
   photoDrag.hidden = !photoCount || hiddenLayers.has('photos')
   photoDrag2.hidden = photoCount < 2 || hiddenLayers.has('photos')
-  mediaGrip.hidden = photoDrag.hidden || lockedLayers.has('photos')
+  mediaGrip.hidden = photoDrag.hidden || lockedLayers.has('photos') || selectedDecorationId !== 'photos'
   mediaGripInfo = null
   docBounds = null
   docBoundsList = []
@@ -2163,6 +2165,7 @@ function pilihAset(id) {
   selectedDecorationId = id
   aturPanelDetail(true)
   showLayerPanel()
+  render()
   const baris = [...layerList.children].find(row => row.dataset.id === id)
   baris?.scrollIntoView({ block: 'nearest' })
   let wadah = wadahEdit[id] ? document.querySelector(wadahEdit[id]) : null
