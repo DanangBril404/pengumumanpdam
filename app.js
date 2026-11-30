@@ -19,6 +19,21 @@ function bukaAkordionElemen(elemen) {
   if (!bagian.open) bagian.open = true
   for (const lain of daftarAkordion) if (lain !== bagian && lain.open) lain.open = false
 }
+
+/* ---------- Panel "Detail pengumuman": disembunyikan di awal, muncul saat aset dipilih ---------- */
+const gridUtama = document.querySelector('.grid')
+const tombolDetail = document.querySelector('#toggle-detail')
+function aturPanelDetail(buka) {
+  const state = !!buka
+  gridUtama.classList.toggle('detail-terbuka', state)
+  tombolDetail?.setAttribute('aria-expanded', String(state))
+  if (tombolDetail) tombolDetail.textContent = state ? '☰ Sembunyikan' : '☰ Detail'
+  /* Kotak pratinjau berubah setelah panel muncul/hilang — poster dihitung ulang. */
+  requestAnimationFrame(() => render())
+  setTimeout(() => render(), 90)
+}
+tombolDetail?.addEventListener('click', () => aturPanelDetail(!gridUtama.classList.contains('detail-terbuka')))
+document.querySelector('#tutup-detail')?.addEventListener('click', () => aturPanelDetail(false))
 /* id unik: crypto.randomUUID() hanya tersedia di secure context (HTTPS/localhost).
    Di akses HTTP biasa (mis. http://192.168.0.20:3003) API itu tidak ada, sehingga
    "Simpan tata letak" gagal tanpa pesan. Fallback di bawah menjaga fitur tetap jalan. */
@@ -1122,12 +1137,20 @@ function render() {
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   const zoom = previewZoom / 100
-  const lebarMaks = (820 * width / 1080 * zoom).toFixed(0) + 'px'
+  /* Poster mengisi kotak pratinjau (bukan tebakan dari viewport): lebar tampil dihitung
+     dari ruang stage yang tersedia, jadi Potrait/Persegi/Story/Bebas langsung pas. */
   const gayaStage = getComputedStyle(stageEl)
-  const padStage = parseFloat(gayaStage.paddingTop) + parseFloat(gayaStage.paddingBottom)
-  const ruangTinggi = Math.max(240, window.innerHeight - stageEl.getBoundingClientRect().top - padStage - 10)
-  const tinggiMaks = Math.round(ruangTinggi * width / height * zoom) + 'px'
-  posterWrap.style.width = zoom > 1 ? 'min(' + lebarMaks + ', ' + tinggiMaks + ')' : 'min(100%, ' + lebarMaks + ', ' + tinggiMaks + ')'
+  const padX = parseFloat(gayaStage.paddingLeft) + parseFloat(gayaStage.paddingRight)
+  const padY = parseFloat(gayaStage.paddingTop) + parseFloat(gayaStage.paddingBottom)
+  const kotakStage = stageEl.getBoundingClientRect()
+  /* Cadangan bila tinggi stage belum terhitung (mis. panel baru dibuka). */
+  const lebarKotak = kotakStage.width > 200 ? kotakStage.width : Math.max(320, window.innerWidth * .55)
+  const tinggiKotak = kotakStage.height > 200 ? kotakStage.height
+    : Math.max(240, window.innerHeight - Math.max(0, kotakStage.top) - 90)
+  const ruangW = Math.max(120, lebarKotak - padX - 2)
+  const ruangH = Math.max(120, tinggiKotak - padY - 2)
+  const pas = Math.min(ruangW, ruangH * width / height)
+  posterWrap.style.width = Math.max(110, Math.round(pas * zoom)) + 'px'
   repairSpray.style.setProperty('--spray-top', (429 * posterScale / height * 100) + '%')
   motionControl.hidden = !animate
   repairSpray.hidden = !animate || !motion.checked
@@ -2138,6 +2161,7 @@ const wadahEdit = { areas: '.locations', socials: '.acc[data-acc="sosial"]', pho
 function pilihAset(id) {
   if (!id) return
   selectedDecorationId = id
+  aturPanelDetail(true)
   showLayerPanel()
   const baris = [...layerList.children].find(row => row.dataset.id === id)
   baris?.scrollIntoView({ block: 'nearest' })
@@ -2680,6 +2704,19 @@ document.addEventListener('click', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') tutupFontMenu()
 })
+/* Pratinjau ikut menyesuaikan saat kotaknya berubah (panel detail dibuka/ditutup). */
+let jadwalPas = 0
+if (typeof ResizeObserver === 'function') {
+  let ukuranTerakhir = ''
+  new ResizeObserver(() => {
+    const kunci = stageEl.clientWidth + 'x' + stageEl.clientHeight
+    if (kunci === ukuranTerakhir) return
+    ukuranTerakhir = kunci
+    if (jadwalPas) return
+    jadwalPas = requestAnimationFrame(() => { jadwalPas = 0; render() })
+  }).observe(stageEl)
+}
+
 let resizeTimer = 0
 window.addEventListener('resize', () => {
   if (!fontMenu.hidden) tutupFontMenu()
