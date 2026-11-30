@@ -1003,10 +1003,12 @@ function measureLayout(f, LW, repair) {
   const colW = Math.round((IW - gap) / 2)
   const textW = wide ? colW : IW
   const cause = selectedCause(f.cause)
-  const title = f.customTitle || (f.type === 'Judul Sendiri' ? 'Gangguan Aliran Air' : f.type) || example.type
+  const judulSendiri = f.type === 'Judul Sendiri'
+  /* Judul sendiri hanya dipakai saat jenisnya "Judul Sendiri"; pilihan lain kembali ke nama jenis. */
+  const title = judulPoster(f)
   const titleSize = Math.round((repair ? 64 : 61) * Number(f.titleScale) / 100)
   const titleWidth = repair ? Math.min(wide ? textW - 20 : 620, IW) : textW - 2
-  const heading = repair && !f.customTitle && f.type === example.type && cause
+  const heading = repair && !judulSendiri && f.type === example.type && cause
     ? title + '\n' + (f.causeTitle || cause.title) : title
   setFont('title')
   typeface(titleSize, 800)
@@ -1467,11 +1469,16 @@ function render() {
   }
 }
 
+function judulPoster(f) {
+  if (f.type === 'Judul Sendiri') return f.customTitle || 'Gangguan Aliran Air'
+  return f.type || example.type
+}
+
 function announcement(f) {
   const areas = locations(f.area)
   const cause = selectedCause(f.cause)
   return [
-    f.customTitle || f.type, agency, '',
+    judulPoster(f), agency, '',
     f.titleExtra,
     cause ? 'Penyebab: ' + cause.title : '',
     f.note,
