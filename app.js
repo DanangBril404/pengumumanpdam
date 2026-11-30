@@ -310,6 +310,8 @@ let draft = null
 try { draft = JSON.parse(localStorage.getItem(storageKey)) } catch {}
 fonts = draft?.fonts && typeof draft.fonts === 'object' ? { ...draft.fonts } : {}
 baseColor = typeof draft?.baseColor === 'string' ? draft.baseColor : ''
+/* Warna banner (biru tua) pilihan pengguna; kosong = warna template. */
+let warnaBanner = typeof draft?.warnaBanner === 'string' ? draft.warnaBanner : ''
 /* Gradasi banner: 'menyatu' (dari warna latar), 'auto' (warna backend), 'manual'. */
 let gradasiMode = ['menyatu', 'auto', 'manual'].includes(draft?.gradasiMode) ? draft.gradasiMode : 'menyatu'
 let gradasiAtas = typeof draft?.gradasiAtas === 'string' ? draft.gradasiAtas : ''
@@ -1285,7 +1287,7 @@ function render() {
     ctx.save()
     if (LW > 1080) ctx.translate(LW - 1080, 0)
     paintRepairHero(ctx, backdrop, backdrop.manual ? manualImage : templateArtwork.get(template),
-      hiddenLayers.has('logo') ? null : logo, f, LW - 1080, panBannerAktif())
+      hiddenLayers.has('logo') ? null : logo, f, LW - 1080, panBannerAktif(), warnaBanner)
     ctx.restore()
   }
   perbaruiDragBanner(backdrop, offset, posterScale, width, height)
@@ -1479,7 +1481,7 @@ function announcement(f) {
 }
 
 function save() {
-  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, gradasiMode, gradasiAtas, gradasiBawah, posterSize, posterWidth, posterHeight, posterHeightAuto })) } catch {}
+  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, warnaBanner, gradasiMode, gradasiAtas, gradasiBawah, posterSize, posterWidth, posterHeight, posterHeightAuto })) } catch {}
 }
 
 /* Kolom yang hanya muncul sesuai pilihan: judul sendiri, judul & rincian penyebab. */
@@ -1856,6 +1858,8 @@ function selectBuiltin(id) {
   update()
   save()
   loadTemplateArtwork(id)
+  /* Warna banner mengikuti template baru selama pengguna belum memilih sendiri. */
+  if (typeof perbaruiGradasi === 'function') perbaruiGradasi()
 }
 
 async function selectCustom(id) {
@@ -2047,6 +2051,24 @@ document.querySelector('#reset-base-color').addEventListener('click', () => {
   mediaStatus.textContent = 'Warna latar kembali mengikuti warna backend.'
 })
 
+/* ---------- Warna banner (biru tua) ---------- */
+const bannerColorInput = document.querySelector('#banner-color')
+if (bannerColorInput) {
+  bannerColorInput.value = warnaBanner || '#0b2c4d'
+  bannerColorInput.addEventListener('input', () => {
+    warnaBanner = bannerColorInput.value
+    render()
+    save()
+  })
+}
+document.querySelector('#reset-banner-color')?.addEventListener('click', () => {
+  warnaBanner = ''
+  render()
+  save()
+  perbaruiGradasi()
+  mediaStatus.textContent = 'Warna banner kembali ke warna template.'
+})
+
 /* ---------- Sumber gradasi banner ---------- */
 const gradasiModeInput = document.querySelector('#gradasi-mode')
 const gradasiAtasInput = document.querySelector('#gradasi-atas')
@@ -2054,6 +2076,11 @@ const gradasiBawahInput = document.querySelector('#gradasi-bawah')
 const gradasiManualRow = document.querySelector('#gradasi-manual')
 const gradasiHint = document.querySelector('#gradasi-hint')
 function perbaruiGradasi() {
+  /* Tampilkan warna banner template saat pengguna belum memilih. */
+  if (bannerColorInput && !warnaBanner) {
+    const warnaTemplate = backdrops[template]?.colors?.[0]
+    bannerColorInput.value = warnaTemplate || '#0b2c4d'
+  }
   gradasiModeInput.value = gradasiMode
   gradasiManualRow.hidden = gradasiMode !== 'manual'
   if (gradasiAtas) gradasiAtasInput.value = gradasiAtas

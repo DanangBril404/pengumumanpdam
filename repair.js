@@ -47,13 +47,15 @@ function paintManualImage(context, image, f) {
   context.drawImage(manualLayer, x, 0)
 }
 
-function paintRepairHero(context, backdrop, image, logo, f, shift = 0, pan = null) {
+function paintRepairHero(context, backdrop, image, logo, f, shift = 0, pan = null, warnaBanner = '') {
   if (backdrop.manual) {
     paintManualImage(context, image, f)
     return
   }
   const height = 530
-  const [dark, bright] = backdrop.colors
+  /* Warna banner bisa diganti pengguna: warna gelap = pilihan, terang diturunkan darinya. */
+  const dark = warnaBanner || backdrop.colors[0]
+  const bright = warnaBanner ? shadeHex(warnaBanner, .22) : backdrop.colors[1]
   /* Kanvas bisa lebih lebar dari 1080 (tata letak dua kolom). Fade harus mulai dari
      tepi kiri kanvas, bukan dari 0, kalau tidak muncul batas warna yang terlihat terpotong. */
   const mulai = -shift
