@@ -265,7 +265,13 @@ footer{color:#5a7a93}
 <fieldset class="color-fields">
 <legend>Warna dasar latar</legend>
 <div class="row"><label>Warna latar<input id="base-color" type="color" value="#0b2c4d"></label><button class="btn" id="reset-base-color" type="button">Warna template</button></div>
-<p class="hint">Pilih warna sebelum mengunggah latar. Bagian gambar yang transparan mengikuti warna ini.</p>
+<div class="row"><label>Sumber gradasi banner<select id="gradasi-mode">
+<option value="menyatu">Menyatu dengan warna latar</option>
+<option value="auto">Ikuti warna backend</option>
+<option value="manual">Pilih warna sendiri</option>
+</select></label></div>
+<div class="row" id="gradasi-manual" hidden><label>Gradasi awal<input id="gradasi-atas" type="color" value="#071c35"></label><label>Gradasi akhir<input id="gradasi-bawah" type="color" value="#125071"></label></div>
+<p class="hint" id="gradasi-hint">Tanpa warna latar, gradasi banner (Banner Animasi &amp; Banner Foto) otomatis mengikuti warna dari backend.</p>
 </fieldset>
 </div></details>
 <details class="acc" data-acc="media"><summary><span>5. Media pekerjaan</span><i class="acc-chev" aria-hidden="true">›</i></summary><div class="acc-body">
@@ -337,4 +343,4 @@ footer{color:#5a7a93}
 <footer id="status" role="status">Data awal adalah contoh. Periksa penyebab, jadwal, dan wilayah terdampak sebelum dibagikan.</footer>
 </main>
 <div class="modal-backdrop" id="social-backdrop" hidden><div class="modal" id="social-dialog" role="dialog" aria-modal="true" aria-labelledby="social-dialog-title"><div class="modal-head"><h2 id="social-dialog-title">Sosial media</h2><button class="btn icon-btn" id="close-social-dialog" type="button" aria-label="Tutup">✕</button></div><div class="modal-body"><div class="social-layout"><div class="social-pane"><h3>Tampilan di poster</h3><p class="hint">Centang yang ditampilkan, tarik untuk mengubah urutan gelembung.</p><div class="social-list" id="social-list"></div><label class="size-field"><span>Ukuran huruf <output id="social-font-value" for="social-font-size">100%</output></span><input id="social-font-size" type="range" min="70" max="150" step="5" value="100" aria-label="Ukuran huruf media sosial"></label><p class="hint">Besar/kecil kotak: tarik bulatan di sudut kanan-bawah gelembung Media sosial pada pratinjau.</p></div><div class="social-pane"><h3>Akun</h3><p class="hint">Tulis sendiri teks tiap akun (ketikan manual).</p><div class="social-accounts" id="social-accounts"></div></div></div><div class="modal-actions"><button class="btn" id="social-reset" type="button">Kembalikan bawaan</button><button class="btn primary" id="social-done" type="button">Selesai</button></div></div></div></div><div class="font-menu" id="font-menu" role="menu" aria-label="Pilih font" hidden></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201o"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201p"></script></body></html>

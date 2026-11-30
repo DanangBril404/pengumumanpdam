@@ -106,10 +106,28 @@ function drawFeathered(context, image, x, y, width, height, edges = {}, pan = nu
   context.drawImage(featherLayer, x, y, width, height)
 }
 
-function paintBackdrop(context, height, backdrop, image = null, baseColor = '', width = 1080) {
-  const dasar = baseColor ? shadeHex(baseColor, -0.28) : backdrop.colors[0]
-  const terang = baseColor || backdrop.colors[1]
-  const accent = backdrop.colors[2]
+function paintBackdrop(context, height, backdrop, image = null, baseColor = '', width = 1080, opsi = null) {
+  /* Sumber gradasi:
+     - tanpa warna latar -> ikut warna backend (backdrop.colors)
+     - mode 'menyatu'    -> gradasi & aksen diturunkan dari warna latar agar senada
+     - mode 'manual'     -> dua warna pilihan pengguna
+     - mode 'auto'       -> gradasi backend, warna latar hanya untuk area transparan */
+  const mode = opsi && opsi.mode ? opsi.mode : (baseColor ? 'menyatu' : 'auto')
+  const manual = mode === 'manual' && opsi && opsi.atas && opsi.bawah
+  let dasar, terang, accent
+  if (manual) {
+    dasar = opsi.atas
+    terang = opsi.bawah
+    accent = shadeHex(opsi.bawah, 0.55)
+  } else if (baseColor && mode === 'menyatu') {
+    dasar = shadeHex(baseColor, -0.34)
+    terang = shadeHex(baseColor, 0.16)
+    accent = shadeHex(baseColor, 0.62)
+  } else {
+    dasar = baseColor ? shadeHex(baseColor, -0.28) : backdrop.colors[0]
+    terang = baseColor || backdrop.colors[1]
+    accent = backdrop.colors[2]
+  }
   const gradient = context.createLinearGradient(0, 0, width, Math.min(height, 1500))
   gradient.addColorStop(0, dasar)
   gradient.addColorStop(1, terang)
@@ -117,7 +135,7 @@ function paintBackdrop(context, height, backdrop, image = null, baseColor = '', 
   context.fillRect(0, 0, width, height)
   if (image) {
     coverImage(context, image, 0, 0, width, height)
-    context.fillStyle = baseColor ? baseColor + '2e' : '#071b35c4'
+    context.fillStyle = baseColor ? baseColor + (mode === 'menyatu' ? '3d' : '2e') : '#071b35c4'
     context.fillRect(0, 0, width, height)
     return
   }

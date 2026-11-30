@@ -310,6 +310,19 @@ let draft = null
 try { draft = JSON.parse(localStorage.getItem(storageKey)) } catch {}
 fonts = draft?.fonts && typeof draft.fonts === 'object' ? { ...draft.fonts } : {}
 baseColor = typeof draft?.baseColor === 'string' ? draft.baseColor : ''
+/* Gradasi banner: 'menyatu' (dari warna latar), 'auto' (warna backend), 'manual'. */
+let gradasiMode = ['menyatu', 'auto', 'manual'].includes(draft?.gradasiMode) ? draft.gradasiMode : 'menyatu'
+let gradasiAtas = typeof draft?.gradasiAtas === 'string' ? draft.gradasiAtas : ''
+let gradasiBawah = typeof draft?.gradasiBawah === 'string' ? draft.gradasiBawah : ''
+/* Opsi warna untuk paintBackdrop: tanpa warna latar selalu ikut warna backend. */
+function opsiGradasi(backdrop) {
+  const mode = baseColor ? gradasiMode : 'auto'
+  return {
+    mode,
+    atas: gradasiAtas || (backdrop?.colors?.[0] || ''),
+    bawah: gradasiBawah || (backdrop?.colors?.[1] || '')
+  }
+}
 let blockPositions = draft?.blockPositions || {}
 /* Posisi awal tiap preset. `square` = susunan tetap Master (dua kolom: rincian/jadwal/imbauan
    di kiri, wilayah terdampak di kanan). Nilai x dalam ruang 1080, y dalam satuan logika render. */
@@ -1229,7 +1242,7 @@ function render() {
   posterWrap.style.width = Math.max(110, Math.round(pas * zoom)) + 'px'
   document.querySelector('#poster-size').textContent = canvas.width + ' × ' + height + ' px'
   canvas.setAttribute('aria-label', announcement(f))
-  paintBackdrop(ctx, height, backdrop, showArtwork ? customBackground : null, baseColor, width)
+  paintBackdrop(ctx, height, backdrop, showArtwork ? customBackground : null, baseColor, width, opsiGradasi(backdrop))
   const { PAD, IW, wide, titleSize, titleWidth, titleLines, titleStep, titleY, titleEnd, extraSize,
     extraLines, extraWidth, extraY, shift, photoCount, photoHeight, adviceSize, adviceLines,
     adviceHeight, adviceSpace, footerHeight, blocks, areaHeight } = geo
@@ -1466,7 +1479,7 @@ function announcement(f) {
 }
 
 function save() {
-  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, posterSize, posterWidth, posterHeight, posterHeightAuto })) } catch {}
+  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, gradasiMode, gradasiAtas, gradasiBawah, posterSize, posterWidth, posterHeight, posterHeightAuto })) } catch {}
 }
 
 /* Kolom yang hanya muncul sesuai pilihan: judul sendiri, judul & rincian penyebab. */
@@ -1901,7 +1914,7 @@ function buatTile(id, backdrop) {
   thumbnail.setAttribute('aria-hidden', 'true')
   const thumbnailContext = thumbnail.getContext('2d')
   thumbnailContext.scale(160 / 1080, 72 / 630)
-  paintBackdrop(thumbnailContext, 630, backdrop, null, baseColor)
+  paintBackdrop(thumbnailContext, 630, backdrop, null, baseColor, 1080, opsiGradasi(backdrop))
   const name = document.createElement('span')
   name.textContent = backdrop.name
   button.append(thumbnail)
@@ -2021,6 +2034,7 @@ const baseColorInput = document.querySelector('#base-color')
 baseColorInput.value = baseColor || '#0b2c4d'
 baseColorInput.addEventListener('input', () => {
   baseColor = baseColorInput.value
+  perbaruiGradasi()
   render()
   save()
 })
@@ -2029,8 +2043,47 @@ document.querySelector('#reset-base-color').addEventListener('click', () => {
   baseColorInput.value = '#0b2c4d'
   render()
   save()
-  mediaStatus.textContent = 'Warna latar kembali mengikuti template.'
+  perbaruiGradasi()
+  mediaStatus.textContent = 'Warna latar kembali mengikuti warna backend.'
 })
+
+/* ---------- Sumber gradasi banner ---------- */
+const gradasiModeInput = document.querySelector('#gradasi-mode')
+const gradasiAtasInput = document.querySelector('#gradasi-atas')
+const gradasiBawahInput = document.querySelector('#gradasi-bawah')
+const gradasiManualRow = document.querySelector('#gradasi-manual')
+const gradasiHint = document.querySelector('#gradasi-hint')
+function perbaruiGradasi() {
+  gradasiModeInput.value = gradasiMode
+  gradasiManualRow.hidden = gradasiMode !== 'manual'
+  if (gradasiAtas) gradasiAtasInput.value = gradasiAtas
+  if (gradasiBawah) gradasiBawahInput.value = gradasiBawah
+  gradasiHint.textContent = !baseColor
+    ? 'Belum ada warna latar: gradasi banner mengikuti warna dari backend.'
+    : gradasiMode === 'manual'
+      ? 'Gradasi banner memakai dua warna pilihan Master.'
+      : gradasiMode === 'auto'
+        ? 'Gradasi banner mengikuti warna backend, warna latar hanya untuk bagian transparan.'
+        : 'Gradasi banner diturunkan dari warna latar supaya menyatu.'
+}
+gradasiModeInput.addEventListener('change', () => {
+  gradasiMode = gradasiModeInput.value
+  perbaruiGradasi()
+  render()
+  save()
+})
+for (const input of [gradasiAtasInput, gradasiBawahInput]) {
+  input.addEventListener('input', () => {
+    gradasiAtas = gradasiAtasInput.value
+    gradasiBawah = gradasiBawahInput.value
+    gradasiMode = 'manual'
+    gradasiModeInput.value = 'manual'
+    perbaruiGradasi()
+    render()
+    save()
+  })
+}
+perbaruiGradasi()
 
 function showAnimatedGallery() {
   const gallery = document.querySelector('#animated-templates')
