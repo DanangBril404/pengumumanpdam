@@ -31,6 +31,21 @@ import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# Image Alpine sering tidak punya pemetaan MIME untuk berkas media studio,
+# sehingga gambar/audio terkirim sebagai application/octet-stream.
+for _ekstensi, _tipe in {
+    '.webp': 'image/webp',
+    '.avif': 'image/avif',
+    '.svg': 'image/svg+xml',
+    '.mp3': 'audio/mpeg',
+    '.m4a': 'audio/mp4',
+    '.wav': 'audio/wav',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+}.items():
+    mimetypes.add_type(_tipe, _ekstensi)
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get('STUDIO_DATA', os.path.join(BASE_DIR, 'data'))
 DB_PATH = os.path.join(DATA_DIR, 'studio.db')

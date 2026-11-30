@@ -2549,7 +2549,8 @@ async function kompresVideo(info, mulai, selesai, lapor = () => {}) {
     const trekSuara = aliranAsli ? aliranAsli.getAudioTracks()[0] : null
     if (trekSuara) aliran.addTrack(trekSuara)
   } catch {}
-  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm',
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2']
     .find(jenis => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(jenis))
   if (!mime) throw new Error('Browser ini belum bisa mengompres video. Pakai Chrome terbaru.')
   const potongan = []
@@ -2707,6 +2708,23 @@ async function siapkanVideo(file, lapor = () => {}, saatTahap = () => {}) {
   return hasil
 }
 
+/* WebM hasil MediaRecorder sering melaporkan duration = Infinity karena metadata
+   durasi tidak ditulis. Paksa Chrome memindai berkas lewat seek jauh, lalu
+   kembalikan posisi ke awal supaya pratinjau tetap benar. */
+function perbaikiDurasiVideo(el) {
+  if (Number.isFinite(el.duration) && el.duration > 0) return
+  const kembali = () => {
+    el.removeEventListener('durationchange', cek)
+    try { el.currentTime = 0.15 } catch {}
+  }
+  const cek = () => {
+    if (Number.isFinite(el.duration) && el.duration > 0) kembali()
+  }
+  el.addEventListener('durationchange', cek)
+  try { el.currentTime = 1e7 } catch {}
+  setTimeout(kembali, 2000)
+}
+
 function loadVideoFile(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
@@ -2729,6 +2747,7 @@ function loadVideoFile(file) {
       el.width = el.videoWidth || 720
       el.height = el.videoHeight || 1280
       resolve({ video: el, url, nama: file.name })
+      perbaikiDurasiVideo(el)
     }
     el.addEventListener('loadeddata', () => {
       try { el.currentTime = Math.min(0.15, (el.duration || 1) / 4) } catch { beres() }
@@ -3362,6 +3381,25 @@ const belumTerunggah = new Set()
 let sidikTatanan = ''
 let sinkronJalan = false
 let tatananPernahSinkron = localStorage.getItem('kabar-air-tatanan-terunggah') === '1'
+/* Backend studio belum punya endpoint /api/tatanan. Bila server menjawab 404,
+   sinkron dimatikan dan hasilnya diingat 24 jam supaya tidak memanggil alamat
+   yang tidak ada tiap 5 detik (tatanan tetap tersimpan di perangkat). */
+let tatananServerSiap = (() => {
+  try {
+    const siap = localStorage.getItem('kabar-air-tatanan-siap')
+    const kapan = Number(localStorage.getItem('kabar-air-tatanan-cek') || 0)
+    if (siap === '0' && Date.now() - kapan < 86400000) return false
+  } catch {}
+  return true
+})()
+
+function catatStatusTatananServer(siap) {
+  tatananServerSiap = siap
+  try {
+    localStorage.setItem('kabar-air-tatanan-siap', siap ? '1' : '0')
+    localStorage.setItem('kabar-air-tatanan-cek', String(Date.now()))
+  } catch {}
+}
 
 function isiTatananServer(layout) {
   const salinan = { ...layout }
@@ -3380,6 +3418,7 @@ function isiTatananServer(layout) {
 }
 
 async function kirimTatananServer(layout, tanpaMedia = false) {
+  if (!tatananServerSiap) return false
   const isi = isiTatananServer(layout)
   if (tanpaMedia) delete isi.body.media
   try {
@@ -3388,6 +3427,11 @@ async function kirimTatananServer(layout, tanpaMedia = false) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(isi)
     })
+    if (jawab.status === 404) {
+      catatStatusTatananServer(false)
+      belumTerunggah.delete(layout.id)
+      return false
+    }
     if (jawab.status === 413 && !tanpaMedia) {
       /* Terlalu besar karena foto ikut tersimpan — kirim ulang tanpa media. */
       return kirimTatananServer(layout, true)
@@ -3425,6 +3469,7 @@ async function sinkronkanSemuaTatanan() {
 }
 
 async function hapusTatananServer(id) {
+  if (!tatananServerSiap) return
   try {
     await fetch(tatananApi + '/' + encodeURIComponent(id), { method: 'DELETE' })
   } catch {}
@@ -3432,10 +3477,11 @@ async function hapusTatananServer(id) {
 
 /* Sinkron dua arah: tarik daftar dari server, unggah yang belum terkirim. */
 async function sinkronTatanan() {
-  if (sinkronJalan) return
+  if (sinkronJalan || !tatananServerSiap) return
   sinkronJalan = true
   try {
     const jawab = await fetch(tatananApi, { cache: 'no-store' })
+    if (jawab.status === 404) { catatStatusTatananServer(false); return }
     if (!jawab.ok) return
     const hasil = await jawab.json()
     if (!hasil || !Array.isArray(hasil.tatanan)) return
@@ -3469,6 +3515,7 @@ async function sinkronTatanan() {
       if (modeLapangan) bangunTemplateLapangan()
     }
     tatananPernahSinkron = true
+    catatStatusTatananServer(true)
     localStorage.setItem('kabar-air-tatanan-terunggah', '1')
   } catch {}
   finally { sinkronJalan = false }
@@ -3978,9 +4025,11 @@ document.querySelector('#download').addEventListener('click', async () => {
 /* ---------- Unduh video 1080×1920 (9:16) + backsound dari back office ---------- */
 function mimeVideo() {
   if (typeof MediaRecorder === 'undefined') return ''
+  /* Jangan pakai 'video/mp4' polos: Chrome bisa memilihnya lalu menulis VP9/Opus
+     di dalam MP4, berkas seperti itu gagal diputar di WhatsApp/galeri lama.
+     MP4 hanya dipakai bila codec H.264/AAC benar-benar didukung. */
   const kandidat = [
     'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-    'video/mp4',
     'video/webm;codecs=vp9,opus',
     'video/webm;codecs=vp8,opus',
     'video/webm'
@@ -5045,7 +5094,7 @@ function lapPerbaruiMedia() {
     const thumb = document.querySelector('#lap-thumb-' + nomor)
     const kamera = document.querySelector('#lap-kamera-' + nomor)
     const galeri = document.querySelector('#lap-galeri-' + nomor)
-    const video = Boolean(isi && isi.tagName === 'VIDEO')
+    const video = Boolean(isi && (adalahVideo(isi) || isi.tagName === 'VIDEO'))
     if (nama) {
       nama.textContent = isi
         ? (namaMediaLap[nomor - 1] || (video ? 'Video siap dipakai' : 'Foto siap dipakai'))
@@ -5060,7 +5109,9 @@ function lapPerbaruiMedia() {
       if (isi) {
         if (video) {
           const pratinjau = document.createElement('video')
-          pratinjau.src = isi.src
+          /* Item video disimpan sebagai objek {video, url, nama}, bukan elemen
+             <video> langsung — alamatnya ada di url / video.src. */
+          pratinjau.src = adalahVideo(isi) ? (isi.url || isi.video?.src || '') : isi.src
           pratinjau.muted = true
           pratinjau.playsInline = true
           pratinjau.setAttribute('playsinline', '')
