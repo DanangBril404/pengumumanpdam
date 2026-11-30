@@ -397,6 +397,17 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 .lap-ukuran-btn[aria-pressed="true"]{border-color:#0b4d7a;background:var(--grad-blue);color:#fff}
 .lap-ukuran-btn[aria-pressed="true"] .lap-ukuran-ikon{background:#ffffff2e;color:#fff}
 .lap-ukuran-btn[aria-pressed="true"] em{color:#dff2ff}
+
+.lap-slot-isi{display:flex;align-items:center;gap:10px;min-width:0}
+.lap-slot-info{min-width:0}
+.lap-thumb{width:58px;height:58px;border-radius:11px;overflow:hidden;border:1px solid #a9ddec;
+  background:#eaf6fd;flex:0 0 auto;display:grid;place-items:center;font-size:20px;color:#0b4d7a}
+.lap-thumb[hidden]{display:none}
+.lap-thumb img,.lap-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.lap-terima{margin:0 0 2px;font-size:12.5px;font-weight:800;color:#0f7a3d}
+.lap-terima[hidden]{display:none}
+.lap-slot.terisi{border-color:#7ed0a3;background:#f1fdf7}
+.lap-slot.terisi .lap-nama{color:#166534}
 </style>
 </head>
 <body>
@@ -560,8 +571,14 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 <section class="lap-panel" id="lap-3" hidden>
 <h2>Media pengerjaan</h2>
 <div class="lap-pilihan" id="lap-jumlah-media"><button class="lap-chip" type="button" data-media="0" aria-pressed="false">Tidak ada Media</button><button class="lap-chip" type="button" data-media="1" aria-pressed="false">1 Media</button><button class="lap-chip" type="button" data-media="2" aria-pressed="false">2 Media</button></div>
-<div class="lap-slot" id="lap-slot-1" hidden><strong>Media 1</strong><button class="btn primary" type="button" data-slot="1" data-kamera="1">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="1" data-kamera="0">Pilih dari galeri</button><p class="lap-nama" id="lap-nama-1">Belum ada media</p></div>
-<div class="lap-slot" id="lap-slot-2" hidden><strong>Media 2</strong><button class="btn primary" type="button" data-slot="2" data-kamera="1">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="2" data-kamera="0">Pilih dari galeri</button><p class="lap-nama" id="lap-nama-2">Belum ada media</p></div>
+<div class="lap-slot" id="lap-slot-1" hidden><strong>Media 1</strong>
+<div class="lap-slot-isi"><div class="lap-thumb" id="lap-thumb-1" hidden></div>
+<div class="lap-slot-info"><p class="lap-terima" id="lap-terima-1" hidden>✓ Foto sudah diterima</p><p class="lap-nama" id="lap-nama-1">Belum ada media</p></div></div>
+<button class="btn primary" type="button" data-slot="1" data-kamera="1" id="lap-kamera-1">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="1" data-kamera="0" id="lap-galeri-1">Pilih dari galeri</button></div>
+<div class="lap-slot" id="lap-slot-2" hidden><strong>Media 2</strong>
+<div class="lap-slot-isi"><div class="lap-thumb" id="lap-thumb-2" hidden></div>
+<div class="lap-slot-info"><p class="lap-terima" id="lap-terima-2" hidden>✓ Foto sudah diterima</p><p class="lap-nama" id="lap-nama-2">Belum ada media</p></div></div>
+<button class="btn primary" type="button" data-slot="2" data-kamera="1" id="lap-kamera-2">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="2" data-kamera="0" id="lap-galeri-2">Pilih dari galeri</button></div>
 <div class="lap-gelombang" id="lap-gelombang" hidden><span></span><span></span><span></span><p id="lap-gelombang-teks">Memproses media…</p></div>
 <p class="lap-peringatan" id="lap-peringatan" hidden></p>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-3" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-3" type="button">Lanjut</button></div>
@@ -583,4 +600,4 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi lap-aksi-kecil"><button class="btn btn-kecil" id="lap-ubah-data" type="button">Ubah data</button><button class="btn btn-kecil" id="lap-unduh-data" type="button">Unduh data</button><button class="btn btn-kecil primary" id="lap-unduh" type="button">Unduh PNG</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202s"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202v"></script></body></html>

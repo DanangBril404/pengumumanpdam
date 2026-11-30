@@ -796,13 +796,39 @@ function scheduleText(day, time) {
 function drawSchedule(day, time, x, y, dark, bright, until = false, maxWidth = 430) {
   const sk = skalaHuruf('schedule')
   if (until) {
-    labelFit('SAMPAI SELESAI', x, y + Math.round(100 * sk), 36, dark, 800, maxWidth)
+    /* Huruf tetap 36; kalau sempit, teks turun ke baris kedua. */
+    labelBlok('SAMPAI SELESAI', x, y + Math.round(100 * sk), 36, dark, 800, maxWidth, 2)
     return
   }
   const date = displayDate(day)
   const hour = displayTime(time)
-  labelFit(date || (!hour ? 'Belum diinformasikan' : ''), x, y + Math.round(79 * sk), 29, dark, 700, maxWidth)
-  if (hour) labelFit(hour, x, date ? y + Math.round(126 * sk) : y + Math.round(100 * sk), 41, bright, 800, maxWidth)
+  let barisTanggal = 0
+  if (date) barisTanggal = labelBlok(date, x, y + Math.round(79 * sk), 29, dark, 700, maxWidth, 2)
+  else if (!hour) barisTanggal = labelBlok('Belum diinformasikan', x, y + Math.round(79 * sk), 29, dark, 700, maxWidth, 2)
+  if (hour) {
+    const posisi = date
+      ? y + Math.round(79 * sk) + barisTanggal * Math.round(29 * sk * 1.14)
+      : y + Math.round(100 * sk)
+    labelBlok(hour, x, posisi, 41, bright, 800, maxWidth, 2)
+  }
+}
+
+/* Tinggi kotak jadwal yang dibutuhkan agar huruf tidak perlu dikecilkan. */
+function tinggiJadwal(f, w) {
+  const half = Math.round(w / 2) - 48
+  const sk = skalaHuruf('schedule')
+  const jumlahBaris = (teks, ukuran, bobot) => {
+    typeface(Math.max(6, Math.round(ukuran * sk)), bobot)
+    return potongBaris(teks, half, 2).length
+  }
+  if (f.finishMode === 'until') {
+    return Math.round(100 * sk) + jumlahBaris('SAMPAI SELESAI', 36, 800) * Math.round(36 * sk * 1.14) + 18
+  }
+  const tanggal = displayDate(f.startDate) || 'Belum diinformasikan'
+  const jam = displayTime(f.startTime)
+  let perlu = Math.round(79 * sk) + jumlahBaris(tanggal, 29, 700) * Math.round(29 * sk * 1.14)
+  if (jam) perlu += jumlahBaris(jam, 41, 800) * Math.round(41 * sk * 1.14)
+  return perlu + 18
 }
 
 function fontStack(key) {
@@ -838,6 +864,38 @@ function labelFit(text, x, y, size, color, weight, maxWidth) {
   if (gaya && gaya.outline) outlineTeks(text, x, y, gaya)
   ctx.fillStyle = gaya && gaya.color ? gaya.color : color
   ctx.fillText(text, x, y)
+}
+
+/* Potong teks jadi beberapa baris tanpa mengubah ukuran huruf. */
+function potongBaris(teks, maxWidth, maksBaris = 3) {
+  const hasil = []
+  for (const paragraf of String(teks || '').split('\n')) {
+    let baris = ''
+    for (const kata of paragraf.trim().split(/\s+/)) {
+      if (!kata) continue
+      const coba = baris ? baris + ' ' + kata : kata
+      if (!baris || ctx.measureText(coba).width <= maxWidth) baris = coba
+      else { hasil.push(baris); baris = kata }
+    }
+    if (baris) hasil.push(baris)
+  }
+  return hasil.slice(0, maksBaris)
+}
+
+/* Tulis teks ukuran tetap; bila tidak muat, turun ke baris berikutnya (posisi yang berubah). */
+function labelBlok(text, x, y, size, color, weight, maxWidth, maksBaris = 3) {
+  const gaya = gayaAktif ? gayaUntuk(gayaAktif) : null
+  const ukuran = gaya ? Math.max(6, Math.round(size * skalaHuruf(gayaAktif))) : size
+  typeface(ukuran, weight)
+  const baris = potongBaris(text, maxWidth, maksBaris)
+  const langkah = Math.round(ukuran * 1.14)
+  baris.forEach((isi, index) => {
+    const posisiY = y + index * langkah
+    if (gaya && gaya.outline) outlineTeks(isi, x, posisiY, gaya)
+    ctx.fillStyle = gaya && gaya.color ? gaya.color : color
+    ctx.fillText(isi, x, posisiY)
+  })
+  return baris.length
 }
 
 function rounded(x, y, w, h, r, color) {
@@ -1136,8 +1194,9 @@ function drawScheduleBox(f, x, y, w, dark, bright, h = 162) {
   ctx.globalAlpha = .25
   ctx.fillRect(mid, y + 23, 2, Math.max(60, h - 47))
   ctx.globalAlpha = 1
-  label('MULAI PEKERJAAN', x + 30, y + 37, 21, judul)
-  label('PERKIRAAN SELESAI', mid + 30, y + 37, 21, judul)
+  const lebarJudul = Math.max(60, Math.round(w / 2) - 24)
+  labelBlok('MULAI PEKERJAAN', x + 30, y + 37, 21, judul, 700, lebarJudul, 2)
+  labelBlok('PERKIRAAN SELESAI', mid + 30, y + 37, 21, judul, 700, lebarJudul, 2)
   const half = Math.round(w / 2) - 48
   ctx.save()
   ctx.beginPath()
@@ -1341,8 +1400,9 @@ function render() {
     setFont()
     renderBlock('cause', c.x, c.y, kc.w, kc.h,
       () => drawCauseBox(cause, f.note, c.x, c.y, kc.w, dark, f.causeTitle, kc.h))
-    renderBlock('schedule', s.x, s.y, ks.w, ks.h,
-      () => drawScheduleBox(f, s.x, s.y, ks.w, dark, bright, ks.h))
+    const tinggiS = Math.max(ks.h, tinggiJadwal(f, ks.w))
+    renderBlock('schedule', s.x, s.y, ks.w, tinggiS,
+      () => drawScheduleBox(f, s.x, s.y, ks.w, dark, bright, tinggiS))
     if (adviceSpace) {
       renderBlock('advice', a.x, a.y, ka.w, ka.h,
         () => drawAdvice(f, a.x, a.y, isiImbauan, adviceSize, ka.h, dark, ka.w, f.adviceTitle))
@@ -1358,9 +1418,11 @@ function render() {
       () => drawCauseBox(cause, f.note, c.x, c.y, kc.w, dark, f.causeTitle, kc.h))
     ctx.translate(0, spacing)
     const ks = kotakBlok('schedule', s.w, s.h)
-    renderBlock('schedule', s.x, s.y, ks.w, ks.h,
-      () => drawScheduleBox(f, s.x, s.y, ks.w, dark, bright, ks.h))
-    ctx.translate(0, 52 + spacing)
+    const tinggiS = Math.max(ks.h, tinggiJadwal(f, ks.w))
+    renderBlock('schedule', s.x, s.y, ks.w, tinggiS,
+      () => drawScheduleBox(f, s.x, s.y, ks.w, dark, bright, tinggiS))
+    /* Kotak jadwal yang meninggi karena teks turun baris menggeser blok di bawahnya. */
+    ctx.translate(0, 52 + spacing + (tinggiS - ks.h))
     const adviceX = PAD + 56
     const ka = kotakBlok('advice', Math.round(IW * .882), adviceHeight)
     const kr = kotakBlok('areas', ar.w, ar.h)
@@ -4432,13 +4494,47 @@ function lapPerbaruiMedia() {
   for (const nomor of [1, 2]) {
     const slot = document.querySelector('#lap-slot-' + nomor)
     if (slot) slot.hidden = nomor > jumlah
+    const isi = photos[nomor - 1]
     const nama = document.querySelector('#lap-nama-' + nomor)
+    const terima = document.querySelector('#lap-terima-' + nomor)
+    const thumb = document.querySelector('#lap-thumb-' + nomor)
+    const kamera = document.querySelector('#lap-kamera-' + nomor)
+    const galeri = document.querySelector('#lap-galeri-' + nomor)
+    const video = Boolean(isi && isi.tagName === 'VIDEO')
     if (nama) {
-      const isi = photos[nomor - 1]
       nama.textContent = isi
-        ? (namaMediaLap[nomor - 1] || (isi.tagName === 'VIDEO' ? 'Video siap dipakai' : 'Foto siap dipakai'))
+        ? (namaMediaLap[nomor - 1] || (video ? 'Video siap dipakai' : 'Foto siap dipakai'))
         : 'Belum ada media'
     }
+    if (terima) {
+      terima.hidden = !isi
+      terima.textContent = video ? '✓ Video sudah diterima' : '✓ Foto sudah diterima'
+    }
+    if (thumb) {
+      thumb.replaceChildren()
+      if (isi) {
+        if (video) {
+          const pratinjau = document.createElement('video')
+          pratinjau.src = isi.src
+          pratinjau.muted = true
+          pratinjau.playsInline = true
+          pratinjau.setAttribute('playsinline', '')
+          pratinjau.preload = 'metadata'
+          thumb.append(pratinjau)
+        } else {
+          const gambar = document.createElement('img')
+          gambar.src = isi.src
+          gambar.alt = 'Pratinjau media ' + nomor
+          thumb.append(gambar)
+        }
+      } else {
+        thumb.textContent = '🖼'
+      }
+      thumb.hidden = !isi
+    }
+    if (slot) slot.classList.toggle('terisi', Boolean(isi))
+    if (kamera) kamera.textContent = isi ? '📷 Ganti foto / rekam ulang' : '📷 Rekam / foto di lokasi'
+    if (galeri) galeri.textContent = isi ? 'Ganti dari galeri' : 'Pilih dari galeri'
   }
 }
 
