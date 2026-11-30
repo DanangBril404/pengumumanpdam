@@ -3542,6 +3542,22 @@ socialFontSize?.addEventListener('input', () => {
 
 bangunTabDetail()
 bukaBagian('template')
+/* Poster langsung tampil pada ukuran akhirnya: sembunyikan sampai ukuran pratinjau
+   benar-benar terhitung, lalu tampilkan tanpa efek zoom/geser. */
+let posterSiap = false
+function tampilkanPoster() {
+  if (posterSiap) return
+  posterSiap = true
+  render()
+  posterWrap.classList.add('siap')
+}
+/* Tunggu font & tata letak benar-benar selesai supaya poster tidak "mengecil" setelah tampil. */
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => setTimeout(tampilkanPoster, 40))
+} else {
+  setTimeout(tampilkanPoster, 200)
+}
+setTimeout(tampilkanPoster, 900)
 showLayerPanel()
 showOrnamentGallery()
 showSavedLayouts()
