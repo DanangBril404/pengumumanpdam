@@ -417,6 +417,14 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 .lap-banner-tile[aria-pressed="true"]{border-color:#0f8ac1;box-shadow:0 0 0 2px #0f8ac144}
 .lap-banner-kini{display:flex;align-items:center;gap:9px}
 .lap-banner-kini .lap-thumb{width:46px;height:46px}
+
+/* Lembar banner: muncul dari bawah, latar atas tidak digelapkan agar desain terlihat. */
+.lapangan.sheet{background:transparent;padding:0;pointer-events:none;display:block;overflow:hidden}
+.lapangan.sheet .lap-panel{position:fixed;left:0;right:0;bottom:0;margin:0 auto;pointer-events:auto;
+  width:100%;max-width:560px}
+.lap-sheet{width:100%;max-width:560px;max-height:66vh;border-radius:20px 20px 0 0;
+  animation:lapNaik .22s ease-out;box-shadow:0 -14px 40px #062a4740}
+@keyframes lapNaik{from{transform:translateY(48px);opacity:.55}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
@@ -577,6 +585,17 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-2" type="button">Kembali</button><button class="btn" id="lap-edit-imbauan" type="button">Edit</button><button class="btn primary" id="lap-lanjut-2" type="button">Lanjutkan</button></div>
 </section>
+<section class="lap-panel lap-sheet" id="lap-6" hidden>
+<h2>Banner</h2>
+<p class="lap-teks">Pilih banner untuk poster. Desain di belakang tetap terlihat.</p>
+<div class="lap-banner" id="lap-banner">
+<strong>Banner</strong>
+<div class="lap-pilihan" id="lap-banner-pilih"><button class="lap-chip" type="button" data-banner="animasi" aria-pressed="false">Banner Animasi</button><button class="lap-chip" type="button" data-banner="foto" aria-pressed="false">Banner Foto</button><button class="lap-chip" type="button" data-banner="upload" aria-pressed="false">Upload Banner</button></div>
+<div class="lap-banner-daftar" id="lap-banner-daftar" hidden></div>
+<div class="lap-banner-kini" id="lap-banner-kini"><span class="lap-thumb" id="lap-banner-thumb" hidden></span><p class="lap-nama" id="lap-banner-info">Banner: —</p></div>
+</div>
+<div class="lap-aksi"><button class="btn" id="lap-kembali-6" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-6" type="button">Lanjutkan</button></div>
+</section>
 <section class="lap-panel" id="lap-3" hidden>
 <h2>Media pengerjaan</h2>
 <div class="lap-pilihan" id="lap-jumlah-media"><button class="lap-chip" type="button" data-media="0" aria-pressed="false">Tidak ada Media</button><button class="lap-chip" type="button" data-media="1" aria-pressed="false">1 Media</button><button class="lap-chip" type="button" data-media="2" aria-pressed="false">2 Media</button></div>
@@ -588,12 +607,6 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 <div class="lap-slot-isi"><div class="lap-thumb" id="lap-thumb-2" hidden></div>
 <div class="lap-slot-info"><p class="lap-terima" id="lap-terima-2" hidden>✓ Foto sudah diterima</p><p class="lap-nama" id="lap-nama-2">Belum ada media</p></div></div>
 <button class="btn primary" type="button" data-slot="2" data-kamera="1" id="lap-kamera-2">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="2" data-kamera="0" id="lap-galeri-2">Pilih dari galeri</button></div>
-<div class="lap-banner" id="lap-banner">
-<strong>Banner</strong>
-<div class="lap-pilihan" id="lap-banner-pilih"><button class="lap-chip" type="button" data-banner="animasi" aria-pressed="false">Banner Animasi</button><button class="lap-chip" type="button" data-banner="foto" aria-pressed="false">Banner Foto</button><button class="lap-chip" type="button" data-banner="upload" aria-pressed="false">Upload Banner</button></div>
-<div class="lap-banner-daftar" id="lap-banner-daftar" hidden></div>
-<div class="lap-banner-kini" id="lap-banner-kini"><span class="lap-thumb" id="lap-banner-thumb" hidden></span><p class="lap-nama" id="lap-banner-info">Banner: —</p></div>
-</div>
 <div class="lap-gelombang" id="lap-gelombang" hidden><span></span><span></span><span></span><p id="lap-gelombang-teks">Memproses media…</p></div>
 <p class="lap-peringatan" id="lap-peringatan" hidden></p>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-3" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-3" type="button">Lanjut</button></div>
@@ -615,4 +628,4 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi lap-aksi-kecil"><button class="btn btn-kecil" id="lap-ubah-data" type="button">Ubah data</button><button class="btn btn-kecil primary" id="lap-unduh" type="button">Unduh Gambar</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203h"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203j"></script></body></html>

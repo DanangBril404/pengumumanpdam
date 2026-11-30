@@ -4406,19 +4406,21 @@ function lapPindahPoster(keLapangan) {
 function lapTampilkan(n) {
   lapLangkah = n
   /* Langkah 4 = poster penuh: overlay ditutup, poster dipindah ke panggung khusus + bar tatanan. */
-  for (const nomor of [1, 2, 3, 5, 4]) {
+  for (const nomor of [1, 2, 6, 3, 5, 4]) {
     const panel = lapPanel(nomor)
     if (panel) panel.hidden = nomor !== n || n === 4
   }
+  /* Langkah banner tampil sebagai lembar dari bawah tanpa menggelapkan layar. */
+  lapanganEl?.classList.toggle('sheet', n === 6)
   if (lapanganEl) lapanganEl.hidden = !(modeLapangan && n !== 4)
   if (lapBarEl) lapBarEl.hidden = !(modeLapangan && n === 4)
   if (n === 4) {
     lapPindahPoster(true)
     render()
     bangunTemplateLapangan()
-  } else if (n === 3) {
+  } else if (n === 3 || n === 6) {
     lapPindahPoster(false)
-    if (typeof bangunBannerLapangan === 'function') bangunBannerLapangan()
+    if (n === 6 && typeof bangunBannerLapangan === 'function') bangunBannerLapangan()
   } else {
     lapPindahPoster(false)
   }
@@ -4978,10 +4980,13 @@ document.querySelector('#lap-lanjut-2')?.addEventListener('click', () => {
   lapPerbaruiMedia()
   lapPesan('')
   lapLanjutSekali = false
-  lapTampilkan(3)
+  lapTampilkan(6)
 })
 
-document.querySelector('#lap-kembali-3')?.addEventListener('click', () => lapTampilkan(2))
+document.querySelector('#lap-kembali-3')?.addEventListener('click', () => lapTampilkan(6))
+
+document.querySelector('#lap-lanjut-6')?.addEventListener('click', () => lapTampilkan(3))
+document.querySelector('#lap-kembali-6')?.addEventListener('click', () => lapTampilkan(2))
 
 for (const tombol of document.querySelectorAll('#lap-jumlah-media .lap-chip')) {
   tombol.addEventListener('click', () => {
