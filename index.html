@@ -93,6 +93,44 @@
 .motion-outline{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
 .motion-outline input{width:16px;height:16px;accent-color:var(--blue)}
 .font-tools[data-mati="1"]{opacity:.5}
+
+/* ===== Tata letak ringkas: Detail pengumuman sempit, Pantau Desain lebar & menetap ===== */
+nav,main{max-width:1560px;padding-inline:22px}
+.grid{grid-template-columns:minmax(258px,316px) minmax(0,1fr);gap:16px}
+.head{padding:11px 14px}
+.head h2{font-size:17px}
+form{padding:11px 14px 15px;gap:9px}
+label{font-size:13px;gap:4px}
+input,textarea,select{padding:7px 9px;font-size:14px}
+.acc{margin-bottom:5px}
+.acc>summary{padding:7px 9px;font-size:13px}
+.acc-body{padding:9px;gap:8px}
+.hint{font-size:12px}
+.tile{min-height:58px}
+.gallery,.ornament-gallery,#animated-templates,#photo-templates{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.preview{position:sticky;top:8px;max-height:calc(100vh - 16px);display:flex;flex-direction:column;overflow:auto}
+.preview .head{flex:0 0 auto}
+.preview-workspace{flex:1 1 auto;min-height:240px;grid-template-columns:minmax(0,1fr) 104px}
+.preview-workspace .stage{min-height:0;padding:10px;overflow:auto}
+.layer-panel{padding:7px 5px;max-height:none;overflow:auto;background:#f8fafc}
+.layer-panel h3{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 5px;font-weight:800}
+.layer-list{gap:3px}
+.layer-row{padding:2px 3px;gap:2px;border-radius:5px}
+.layer-row .layer-name{font-size:10px;line-height:1.15}
+.layer-row .layer-action{font-size:10px;padding:1px 2px;border:0;background:transparent;border-radius:4px}
+.layer-row .layer-action:hover{background:#e8f1ff}
+.layer-row .icon-button{min-width:18px;min-height:18px;font-size:11px;padding:0}
+.preset-layouts{padding:6px 12px 0;gap:6px}
+.tools{padding:8px 12px;gap:8px}
+.tools .btn{padding:7px 11px;font-size:13px}
+/* Baris ukuran kotak: satu baris ringkas di dalam panel pratinjau (tidak lagi blok terpisah di bawah) */
+.layer-size-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;padding:6px 10px;border-top:1px solid var(--line);background:#fff;flex:0 0 auto}
+.layer-size-tools .layer-size-name{grid-column:auto;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink);flex:1 1 auto}
+.layer-size-tools .layer-size-drag-hint,.layer-size-tools .hint{display:none}
+.layer-size-tools .btn.icon-btn{min-width:26px;padding:3px 6px;font-size:12px}
+.layer-size-tools .font-tools{flex:1 1 100%;gap:6px 10px;padding-top:6px;margin-top:0}
+.layer-size-tools .size-field{flex:0 1 108px;min-width:96px;font-size:10px}
+.layer-size-tools .size-field span,.layer-size-tools .size-field output{font-size:10px}
 </style>
 </head>
 <body>
@@ -197,4 +235,4 @@
 <footer id="status" role="status">Data awal adalah contoh. Periksa penyebab, jadwal, dan wilayah terdampak sebelum dibagikan.</footer>
 </main>
 <div class="modal-backdrop" id="social-backdrop" hidden><div class="modal" id="social-dialog" role="dialog" aria-modal="true" aria-labelledby="social-dialog-title"><div class="modal-head"><h2 id="social-dialog-title">Sosial media</h2><button class="btn icon-btn" id="close-social-dialog" type="button" aria-label="Tutup">✕</button></div><div class="modal-body"><div class="social-layout"><div class="social-pane"><h3>Tampilan di poster</h3><p class="hint">Centang yang ditampilkan, tarik untuk mengubah urutan gelembung.</p><div class="social-list" id="social-list"></div><label class="size-field"><span>Ukuran huruf <output id="social-font-value" for="social-font-size">100%</output></span><input id="social-font-size" type="range" min="70" max="150" step="5" value="100" aria-label="Ukuran huruf media sosial"></label><p class="hint">Besar/kecil kotak: tarik bulatan di sudut kanan-bawah gelembung Media sosial pada pratinjau.</p></div><div class="social-pane"><h3>Akun</h3><p class="hint">Tulis sendiri teks tiap akun (ketikan manual).</p><div class="social-accounts" id="social-accounts"></div></div></div><div class="modal-actions"><button class="btn" id="social-reset" type="button">Kembalikan bawaan</button><button class="btn primary" id="social-done" type="button">Selesai</button></div></div></div></div><div class="font-menu" id="font-menu" role="menu" aria-label="Pilih font" hidden></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201a"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201b"></script></body></html>

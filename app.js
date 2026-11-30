@@ -194,6 +194,9 @@ let customBackground = null
 let manualImage = null
 let posterScale = 1
 let previewZoom = 100
+/* Saat bulatan ukuran ditarik: skala/tinggi kanvas dibekukan agar pratinjau tidak melompat. */
+let skalaBeku = null
+let jadwalRender = 0
 /* Ukuran poster: preset + ukuran bebas (lebar & tinggi bisa diatur sendiri). */
 const sizePresets = {
   /* Ukuran tetap: isi poster yang menyesuaikan, bukan ukurannya. */
@@ -363,26 +366,44 @@ function simpanKunci() {
   storeLocal(lockedKey, [...lockedLayers])
 }
 
+/* Bekukan skala + tinggi kanvas selama tarik supaya pratinjau tidak melompat. */
+function mulaiTarikUkuran() {
+  skalaBeku = { scale: posterScale, height: canvas.height, width: canvas.width, layoutWidth }
+}
+function akhiriTarikUkuran() {
+  if (jadwalRender) { cancelAnimationFrame(jadwalRender); jadwalRender = 0 }
+  skalaBeku = null
+  render()
+}
+function jadwalkanRender() {
+  if (jadwalRender) return
+  jadwalRender = requestAnimationFrame(() => { jadwalRender = 0; render() })
+}
+function skalaTarik() {
+  const rect = canvas.getBoundingClientRect()
+  return rect.width ? canvas.width / (rect.width * posterScale) : 1
+}
+
 /* Tarik bulatan ukuran: delta piksel layar diubah jadi persen dari ukuran asli blok. */
 function pasangGrip(id, grip) {
   let tarik = null
-  function skalaLayar() {
-    const rect = canvas.getBoundingClientRect()
-    return rect.width ? canvas.width / (rect.width * posterScale) : 1
-  }
   function terapkan(dw, dh) {
     if (!tarik) return
     const pctW = Math.round(tarik.awalW * Math.max(8, tarik.w + dw) / tarik.w)
     const pctH = Math.round(tarik.awalH * Math.max(8, tarik.h + dh) / tarik.h)
+    if (pctW === tarik.akhirW && pctH === tarik.akhirH) return
+    tarik.akhirW = pctW
+    tarik.akhirH = pctH
     if (tarik.hiasan) tarik.hiasan.width = Math.max(20, Math.min(130, pctW))
     else aturUkuranBlok(id, 'w', pctW)
     aturUkuranBlok(id, 'h', pctH)
-    render()
+    jadwalkanRender()
   }
   function selesai() {
     if (!tarik) return
     tarik = null
     document.body.classList.remove('tarik-ukuran')
+    akhiriTarikUkuran()
     if (typeof syncLayerSize === 'function') syncLayerSize()
     save()
   }
@@ -394,19 +415,20 @@ function pasangGrip(id, grip) {
     event.stopPropagation()
     const hiasan = decorationLayers.find(layer => layer.id === id)
     const ukuran = ukuranBlok(id)
+    mulaiTarikUkuran()
     tarik = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
       w: Math.max(24, bounds.width), h: Math.max(12, bounds.height),
       awalW: hiasan ? Number(hiasan.width) || 100 : ukuran.w,
-      awalH: ukuran.h, hiasan
+      awalH: ukuran.h, hiasan,
+      skala: skalaTarik(), akhirW: -1, akhirH: -1
     }
     document.body.classList.add('tarik-ukuran')
     try { grip.setPointerCapture(event.pointerId) } catch {}
   })
   grip.addEventListener('pointermove', event => {
     if (!tarik || event.pointerId !== tarik.id) return
-    const skala = skalaLayar()
-    terapkan((event.clientX - tarik.x) * skala, (event.clientY - tarik.y) * skala)
+    terapkan((event.clientX - tarik.x) * tarik.skala, (event.clientY - tarik.y) * tarik.skala)
   })
   grip.addEventListener('pointerup', selesai)
   grip.addEventListener('pointercancel', selesai)
@@ -503,14 +525,11 @@ posterWrap.append(mediaGrip)
 let mediaGripInfo = null
 ;(function pasangGripMedia() {
   let tarik = null
-  const skalaLayar = () => {
-    const rect = canvas.getBoundingClientRect()
-    return rect.width ? canvas.width / (rect.width * posterScale) : 1
-  }
   const selesai = () => {
     if (!tarik) return
     tarik = null
     document.body.classList.remove('tarik-ukuran')
+    akhiriTarikUkuran()
     if (typeof syncLayerSize === 'function') syncLayerSize()
     save()
   }
@@ -518,18 +537,26 @@ let mediaGripInfo = null
     if (!mediaGripInfo || event.button !== 0 || lockedLayers.has('photos')) return
     event.preventDefault()
     event.stopPropagation()
-    tarik = { id: event.pointerId, x: event.clientX, y: event.clientY, w: mediaGripInfo.w, h: mediaGripInfo.h }
+    mulaiTarikUkuran()
+    tarik = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      w: mediaGripInfo.w, h: mediaGripInfo.h,
+      awalW: mediaGripInfo.awalW, awalH: mediaGripInfo.awalH,
+      skala: skalaTarik(), akhirW: -1, akhirH: -1
+    }
     document.body.classList.add('tarik-ukuran')
     try { mediaGrip.setPointerCapture(event.pointerId) } catch {}
   })
   mediaGrip.addEventListener('pointermove', event => {
-    if (!tarik || event.pointerId !== tarik.id || !mediaGripInfo) return
-    const skala = skalaLayar()
-    const pctW = Math.round(mediaGripInfo.awalW * Math.max(8, tarik.w + (event.clientX - tarik.x) * skala) / tarik.w)
-    const pctH = Math.round(mediaGripInfo.awalH * Math.max(8, tarik.h + (event.clientY - tarik.y) * skala) / tarik.h)
+    if (!tarik || event.pointerId !== tarik.id) return
+    const pctW = Math.round(tarik.awalW * Math.max(8, tarik.w + (event.clientX - tarik.x) * tarik.skala) / tarik.w)
+    const pctH = Math.round(tarik.awalH * Math.max(8, tarik.h + (event.clientY - tarik.y) * tarik.skala) / tarik.h)
+    if (pctW === tarik.akhirW && pctH === tarik.akhirH) return
+    tarik.akhirW = pctW
+    tarik.akhirH = pctH
     aturUkuranBlok('photos', 'w', pctW)
     aturUkuranBlok('photos', 'h', pctH)
-    render()
+    jadwalkanRender()
   })
   mediaGrip.addEventListener('pointerup', selesai)
   mediaGrip.addEventListener('pointercancel', selesai)
@@ -1070,10 +1097,17 @@ function render() {
     height = Math.round(Math.max(HEIGHT_MIN, Math.min(HEIGHT_MAX, Number(posterHeight) || 1350)))
   }
   height = Math.max(320, height)
+  /* Selama menarik bulatan ukuran, tinggi kanvas + lebar tata letak + skala dibekukan:
+     tanpa ini blok yang membesar mengubah posterScale sehingga tarikan terasa melompat. */
+  if (skalaBeku) {
+    height = skalaBeku.height
+    layoutWidth = skalaBeku.layoutWidth
+    geo = measureLayout(f, layoutWidth, repair)
+  }
   /* Bila isi desain asli tidak muat, kolom isi dilebarkan (teks melebar, huruf
      menyesuaikan); pada poster lebar blok isi otomatis disusun dua kolom. */
-  let LW = 1080
-  if (geo.naturalHeight * width / 1080 > height + 1) {
+  let LW = skalaBeku ? layoutWidth : 1080
+  if (!skalaBeku && geo.naturalHeight * width / 1080 > height + 1) {
     for (const candidate of [1160, 1250, 1350, 1420, 1500, 1580, 1660, 1750, 1850, 1950, 2100, 2250, 2400, 2600]) {
       if (candidate > Math.max(width * 1.8, 1500)) break
       const coba = measureLayout(f, candidate, repair)
@@ -1082,13 +1116,13 @@ function render() {
   }
   layoutWidth = LW
   const naturalHeight = geo.naturalHeight
-  posterScale = Math.max(0.3, Math.min(width / LW, height / naturalHeight))
+  posterScale = skalaBeku ? skalaBeku.scale : Math.max(0.3, Math.min(width / LW, height / naturalHeight))
   const spacing = Math.floor(Math.max(0, height / posterScale - naturalHeight) / 4)
   const offset = (width - LW * posterScale) / 2
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   const zoom = previewZoom / 100
-  const lebarMaks = (570 * width / 1080 * zoom).toFixed(0) + 'px'
+  const lebarMaks = (820 * width / 1080 * zoom).toFixed(0) + 'px'
   const gayaStage = getComputedStyle(stageEl)
   const padStage = parseFloat(gayaStage.paddingTop) + parseFloat(gayaStage.paddingBottom)
   const ruangTinggi = Math.max(240, window.innerHeight - stageEl.getBoundingClientRect().top - padStage - 10)
