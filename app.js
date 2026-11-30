@@ -2625,6 +2625,14 @@ function jumlahFotoAktif() {
   return Number(form.elements.photoLayout.value) || 0
 }
 
+/* Media pekerjaan ikut disimpan bila masih berupa data URL dan totalnya wajar. */
+function ambilMediaTatanan() {
+  const hasil = photos.map(item => (item && item.tagName !== 'VIDEO' &&
+    typeof item.src === 'string' && item.src.startsWith('data:')) ? item.src : '')
+  const total = hasil.reduce((jumlah, isi) => jumlah + isi.length, 0)
+  return total > 1600000 ? ['', ''] : hasil
+}
+
 function buatTatanan(name, id = buatId()) {
   return {
     id, name, template, size: posterSize, photos: jumlahFotoAktif(),
@@ -2632,8 +2640,26 @@ function buatTatanan(name, id = buatId()) {
     photoLayout: form.elements.photoLayout.value,
     positions: structuredClone(blockPositions), layers: structuredClone(decorationLayers),
     sizes: structuredClone(blockSizes), hidden: [...hiddenLayers], gaya: structuredClone(gayaAset),
+    /* Aset tampilan: warna banner & latar, gradasi, huruf, geser banner, dan media pekerjaan. */
+    warna: { baseColor, warnaBanner, gradasiMode, gradasiAtas, gradasiBawah },
+    huruf: structuredClone(fonts),
+    banner: structuredClone(bannerPan),
+    media: ambilMediaTatanan(),
     photo: [form.elements.docX.value, form.elements.docY.value,
       form.elements.docX2.value, form.elements.docY2.value]
+  }
+}
+
+async function pulihkanMediaTatanan(daftar) {
+  if (!Array.isArray(daftar)) return
+  for (const [index, sumber] of daftar.slice(0, 2).entries()) {
+    if (typeof sumber !== 'string' || !sumber.startsWith('data:')) continue
+    try {
+      const gambar = await decodeImage(sumber)
+      lepasVideo(photos[index])
+      photos[index] = gambar
+      if (removePhotos[index]) removePhotos[index].hidden = false
+    } catch {}
   }
 }
 
@@ -2739,6 +2765,29 @@ async function pakaiTatanan(id) {
   storeLocal(blockSizeKey, blockSizes)
   gayaAset = layout.gaya && typeof layout.gaya === 'object' ? structuredClone(layout.gaya) : {}
   simpanGayaAset()
+  /* Aset tampilan: warna, gradasi, huruf, geser banner, dan media pekerjaan. */
+  const warna = layout.warna && typeof layout.warna === 'object' ? layout.warna : null
+  if (warna) {
+    baseColor = typeof warna.baseColor === 'string' ? warna.baseColor : ''
+    warnaBanner = typeof warna.warnaBanner === 'string' ? warna.warnaBanner : ''
+    gradasiMode = ['menyatu', 'auto', 'manual'].includes(warna.gradasiMode) ? warna.gradasiMode : 'menyatu'
+    gradasiAtas = typeof warna.gradasiAtas === 'string' ? warna.gradasiAtas : ''
+    gradasiBawah = typeof warna.gradasiBawah === 'string' ? warna.gradasiBawah : ''
+    if (baseColorInput) baseColorInput.value = baseColor || '#0b2c4d'
+    if (bannerColorInput) {
+      bannerColorInput.value = warnaBanner || (backdrops[layout.template]?.colors?.[0] || '#0b2c4d')
+    }
+    if (typeof perbaruiGradasi === 'function') perbaruiGradasi()
+  }
+  if (layout.huruf && typeof layout.huruf === 'object') {
+    fonts = structuredClone(layout.huruf)
+    if (typeof syncFontButtons === 'function') syncFontButtons()
+  }
+  if (layout.banner && typeof layout.banner === 'object') {
+    bannerPan = structuredClone(layout.banner)
+    storeLocal(bannerPanKey, bannerPan)
+  }
+  if (Array.isArray(layout.media)) await pulihkanMediaTatanan(layout.media)
   if (layout.photoLayout !== undefined) form.elements.photoLayout.value = String(layout.photoLayout)
   ;[form.elements.docX.value, form.elements.docY.value,
     form.elements.docX2.value, form.elements.docY2.value] = Array.isArray(layout.photo) && layout.photo.length === 4
