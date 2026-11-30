@@ -3812,17 +3812,7 @@ function renderTatananPopup() {
       renderTatananPopup()
       statusPopupTatanan('Tatanan "' + (item.name || 'tanpa nama') + '" diterapkan.')
     })
-    const hapus = document.createElement('button')
-    hapus.type = 'button'
-    hapus.className = 'btn danger'
-    hapus.textContent = 'Hapus'
-    hapus.addEventListener('click', () => {
-      if (!confirm('Hapus tatanan "' + (item.name || 'tanpa nama') + '"?')) return
-      hapusTatanan(item.id)
-      renderTatananPopup()
-      statusPopupTatanan('Tatanan dihapus.')
-    })
-    kartu.append(info, pakai, hapus)
+    kartu.append(info, pakai)
     daftarTatananEl.append(kartu)
   }
 }
@@ -3832,7 +3822,13 @@ function bukaPopupTatanan(buka = true) {
   panelTatanan.dataset.buka = String(buka)
   panelTatanan.setAttribute('aria-hidden', String(!buka))
   if (tombolBukaTatanan) tombolBukaTatanan.dataset.aktif = String(buka)
-  if (!buka) return
+  if (!buka) {
+    const hapusPanel = document.querySelector('#panel-hapus-tatanan')
+    const konfirmasi = document.querySelector('#panel-konfirmasi-hapus')
+    if (hapusPanel) hapusPanel.hidden = true
+    if (konfirmasi) konfirmasi.hidden = true
+    return
+  }
   renderTatananPopup()
   if (!namaTatananEl.value) {
     namaTatananEl.value = 'Tatanan ' + (savedLayouts.length + 1) + ' — ' + labelUkuran[posterSize]
@@ -3842,7 +3838,12 @@ function bukaPopupTatanan(buka = true) {
 tombolBukaTatanan?.addEventListener('click', () => bukaPopupTatanan(panelTatanan?.dataset.buka !== 'true'))
 document.querySelector('#tutup-tatanan')?.addEventListener('click', () => bukaPopupTatanan(false))
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && panelTatanan?.dataset.buka === 'true') bukaPopupTatanan(false)
+  if (event.key !== 'Escape') return
+  const konfirmasi = document.querySelector('#panel-konfirmasi-hapus')
+  const daftarHapus = document.querySelector('#panel-hapus-tatanan')
+  if (konfirmasi && !konfirmasi.hidden) { konfirmasi.hidden = true; return }
+  if (daftarHapus && !daftarHapus.hidden) { daftarHapus.hidden = true; return }
+  if (panelTatanan?.dataset.buka === 'true') bukaPopupTatanan(false)
 })
 
 document.querySelector('#tambah-tatanan')?.addEventListener('click', () => {
@@ -3893,3 +3894,82 @@ document.querySelector('#tambah-tatanan')?.addEventListener('click', () => {
   kepala.addEventListener('pointercancel', lepas)
   kepala.addEventListener('lostpointercapture', lepas)
 })()
+
+/* ---------- Gear: daftar hapus tatanan + konfirmasi ---------- */
+const panelHapusTatanan = document.querySelector('#panel-hapus-tatanan')
+const daftarHapusEl = document.querySelector('#daftar-hapus-tatanan')
+const panelKonfirmasiHapus = document.querySelector('#panel-konfirmasi-hapus')
+const teksKonfirmasiHapus = document.querySelector('#teks-konfirmasi-hapus')
+let tatananAkanDihapus = ''
+
+function renderDaftarHapus() {
+  if (!daftarHapusEl) return
+  daftarHapusEl.replaceChildren()
+  if (!savedLayouts.length) {
+    const kosong = document.createElement('p')
+    kosong.className = 'tatanan-kosong'
+    kosong.textContent = 'Belum ada tatanan untuk dihapus.'
+    daftarHapusEl.append(kosong)
+    return
+  }
+  for (const item of savedLayouts) {
+    const baris = document.createElement('div')
+    baris.className = 'hapus-baris'
+    baris.setAttribute('role', 'listitem')
+    const info = document.createElement('div')
+    info.className = 'info'
+    const nama = document.createElement('strong')
+    nama.textContent = item.name || 'Tanpa nama'
+    const ukuran = item.size ? (labelUkuran[item.size] || item.size) : 'Semua ukuran'
+    const ket = document.createElement('small')
+    ket.textContent = ukuran + (Number(item.photos || 0) ? ' · ' + item.photos + ' foto' : ' · tanpa foto')
+    info.append(nama, ket)
+    const hapus = document.createElement('button')
+    hapus.type = 'button'
+    hapus.className = 'btn danger'
+    hapus.textContent = 'Hapus'
+    hapus.addEventListener('click', () => mintaKonfirmasiHapus(item.id))
+    baris.append(info, hapus)
+    daftarHapusEl.append(baris)
+  }
+}
+
+function bukaDaftarHapus(buka = true) {
+  if (!panelHapusTatanan) return
+  panelHapusTatanan.hidden = !buka
+  if (!buka) return
+  if (panelKonfirmasiHapus) panelKonfirmasiHapus.hidden = true
+  renderDaftarHapus()
+}
+
+function mintaKonfirmasiHapus(id) {
+  const item = savedLayouts.find(x => x.id === id)
+  if (!item || !panelKonfirmasiHapus) return
+  tatananAkanDihapus = id
+  if (teksKonfirmasiHapus) {
+    teksKonfirmasiHapus.textContent = 'Yakin Anda ingin menghapus tatanan "' +
+      (item.name || 'tanpa nama') + '"? Tindakan ini tidak bisa dibatalkan.'
+  }
+  panelKonfirmasiHapus.hidden = false
+}
+
+document.querySelector('#gear-tatanan')?.addEventListener('click', () => {
+  bukaDaftarHapus(panelHapusTatanan?.hidden !== false)
+})
+document.querySelector('#tutup-hapus-tatanan')?.addEventListener('click', () => bukaDaftarHapus(false))
+document.querySelector('#batal-hapus')?.addEventListener('click', () => {
+  if (panelKonfirmasiHapus) panelKonfirmasiHapus.hidden = true
+  tatananAkanDihapus = ''
+})
+document.querySelector('#ya-hapus')?.addEventListener('click', () => {
+  const id = tatananAkanDihapus
+  const item = savedLayouts.find(x => x.id === id)
+  tatananAkanDihapus = ''
+  if (panelKonfirmasiHapus) panelKonfirmasiHapus.hidden = true
+  if (!id) return
+  hapusTatanan(id)
+  renderTatananPopup()
+  renderDaftarHapus()
+  statusPopupTatanan('Tatanan "' + (item?.name || 'tanpa nama') + '" dihapus.')
+  if (!savedLayouts.length) bukaDaftarHapus(false)
+})
