@@ -4813,7 +4813,6 @@ function bangunBannerLapangan() {
   }
   const aktif = backdrops[template]
   if (info) info.textContent = 'Banner: ' + (aktif ? aktif.name : '—')
-  if (typeof lapPerbaruiZoomBanner === 'function') lapPerbaruiZoomBanner()
   if (thumb) {
     thumb.replaceChildren()
     if (aktif && aktif.art) {
@@ -4830,39 +4829,69 @@ function bangunBannerLapangan() {
 
 
 
-/* Geser banner dengan tombol panah (presisi, tanpa perlu menarik poster). */
-function lapGeserBanner(dx, dy) {
-  if (!bannerBounds) return
-  const kini = panBannerAktif() || { x: 0, y: 0 }
-  geserBanner(kini.x + dx, kini.y + dy)
-}
-for (const [id, dx, dy] of [['#lap-geser-kiri', -40, 0], ['#lap-geser-atas', 0, -40],
-  ['#lap-geser-bawah', 0, 40], ['#lap-geser-kanan', 40, 0]]) {
-  document.querySelector(id)?.addEventListener('click', () => lapGeserBanner(dx, dy))
+
+/* ---------- Cubit (pinch) & geser banner langsung pada poster (mode lapangan) ---------- */
+const panggungSentuh = document.querySelector('#poster-wrap')
+let sentuhBanner = null
+
+function jarakSentuh(a, b) {
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
 }
 
-/* Zoom banner di lembar mode lapangan (memakai state yang sama dengan slider desktop). */
-function lapPerbaruiZoomBanner() {
-  const teks = document.querySelector('#lap-zoom-teks')
-  if (teks) teks.textContent = Math.round(zoomBannerAktif() * 100) + '%'
+function sentuhBannerAktif() {
+  return modeLapangan && lapLangkah === 6
 }
 
-document.querySelector('#lap-zoom-kecil')?.addEventListener('click', () => {
-  aturZoomBanner(Math.round(zoomBannerAktif() * 100) - 10)
-  lapPerbaruiZoomBanner()
-})
-document.querySelector('#lap-zoom-besar')?.addEventListener('click', () => {
-  aturZoomBanner(Math.round(zoomBannerAktif() * 100) + 10)
-  lapPerbaruiZoomBanner()
-})
-document.querySelector('#lap-zoom-reset')?.addEventListener('click', () => {
-  const salinan = { ...bannerPan }
-  delete salinan[template]
-  bannerPan = salinan
-  storeLocal(bannerPanKey, bannerPan)
-  render()
-  lapPerbaruiZoomBanner()
-})
+panggungSentuh?.addEventListener('touchstart', event => {
+  if (!sentuhBannerAktif()) return
+  if (event.touches.length >= 2) {
+    sentuhBanner = {
+      jenis: 'cubit',
+      jarak: jarakSentuh(event.touches[0], event.touches[1]),
+      zoom: zoomBannerAktif()
+    }
+  } else if (event.touches.length === 1) {
+    sentuhBanner = {
+      jenis: 'geser',
+      x: event.touches[0].clientX,
+      y: event.touches[0].clientY,
+      awal: panBannerAktif() || { x: 0, y: 0 }
+    }
+  }
+}, { passive: true })
+
+panggungSentuh?.addEventListener('touchmove', event => {
+  if (!sentuhBannerAktif() || !sentuhBanner) return
+  if (event.touches.length >= 2 && sentuhBanner.jenis === 'cubit') {
+    event.preventDefault()
+    const faktor = jarakSentuh(event.touches[0], event.touches[1]) / Math.max(1, sentuhBanner.jarak)
+    aturZoomBanner(Math.round(sentuhBanner.zoom * faktor * 100))
+    return
+  }
+  if (event.touches.length === 1 && sentuhBanner.jenis === 'geser') {
+    event.preventDefault()
+    const kotak = canvas.getBoundingClientRect()
+    const perPiksel = canvas.width / Math.max(1, kotak.width) / posterScale
+    geserBanner(
+      sentuhBanner.awal.x + (event.touches[0].clientX - sentuhBanner.x) * perPiksel,
+      sentuhBanner.awal.y + (event.touches[0].clientY - sentuhBanner.y) * perPiksel)
+  }
+}, { passive: false })
+
+for (const jenis of ['touchend', 'touchcancel']) {
+  panggungSentuh?.addEventListener(jenis, event => {
+    if (!event.touches || event.touches.length === 0) sentuhBanner = null
+    else if (event.touches.length === 1 && sentuhBanner && sentuhBanner.jenis === 'cubit') {
+      /* Satu jari tersisa: lanjutkan sebagai geser dari posisi sekarang. */
+      sentuhBanner = {
+        jenis: 'geser',
+        x: event.touches[0].clientX,
+        y: event.touches[0].clientY,
+        awal: panBannerAktif() || { x: 0, y: 0 }
+      }
+    }
+  })
+}
 
 for (const tombol of document.querySelectorAll('#lap-banner-pilih [data-banner]')) {
   tombol.addEventListener('click', () => {
