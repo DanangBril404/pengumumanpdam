@@ -289,6 +289,23 @@ const sizePresets = {
 }
 const WIDTH_MIN = 320, WIDTH_MAX = 2400
 const HEIGHT_MIN = 480, HEIGHT_MAX = 4000
+/* Toleransi bentuk poster Bebas: tinggi dibatasi 0.8x .. 2.3x lebar supaya banner,
+   judul, kotak, dan footer tetap rapi (tidak hancur) saat ukuran diubah. */
+const RASIO_TINGGI_MIN = 0.8
+const RASIO_TINGGI_MAX = 2.3
+function batasTinggi(lebar) {
+  const lebarAman = Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, Math.round(Number(lebar) || 1080)))
+  return [
+    Math.max(HEIGHT_MIN, Math.round(lebarAman * RASIO_TINGGI_MIN)),
+    Math.min(HEIGHT_MAX, Math.round(lebarAman * RASIO_TINGGI_MAX))
+  ]
+}
+function tinggiDalamBatas(nilai, lebar) {
+  const [bawah, atas] = batasTinggi(lebar)
+  const angka = Math.round(Number(nilai))
+  if (!Number.isFinite(angka)) return bawah
+  return Math.max(bawah, Math.min(atas, angka))
+}
 let posterSize = 'portrait'
 let posterWidth = 1080
 let posterHeight = 1350
@@ -1262,7 +1279,7 @@ function render() {
   if (posterHeightAuto) {
     height = Math.round((geo.naturalHeight + 48) * width / 1080)
   } else {
-    height = Math.round(Math.max(HEIGHT_MIN, Math.min(HEIGHT_MAX, Number(posterHeight) || 1350)))
+    height = tinggiDalamBatas(Math.max(HEIGHT_MIN, Math.min(HEIGHT_MAX, Number(posterHeight) || 1350)), width)
   }
   height = Math.max(320, height)
   /* Selama menarik bulatan ukuran, tinggi kanvas + lebar tata letak + skala dibekukan:
@@ -1358,6 +1375,12 @@ function render() {
   perbaruiDragBanner(backdrop, offset, posterScale, width, height)
   setFont()
 
+  /* Header (banner + logo + judul) selalu menempel di tepi atas kanvas.
+     geserAtas hanya berlaku untuk isi di bawahnya, jadi banner tidak pernah mengambang
+     di tengah saat ukuran Story dipakai. */
+  ctx.save()
+  ctx.translate(0, -geserAtas)
+
   if (logo) renderBlock('logo', 55, 33, 148, 148, () => paintLogo(ctx, logo, 121, 99, 148))
   const agencyX = logo ? 201 : 65
   renderBlock('agency', agencyX, 42, 530, 104, () => {
@@ -1390,6 +1413,8 @@ function render() {
         extraY + index * Math.round((extraSize + 8) * skalaHuruf('extra')), extraSize, '#ffffff'))
     })
   }
+  /* Selesai bagian header yang menempel di atas. */
+  ctx.restore()
 
   if (wide) {
     const c = blocks.cause, s = blocks.schedule, a = blocks.advice, ar = blocks.areas
@@ -1441,8 +1466,9 @@ function render() {
   }
 
   /* Footer menempel di bawah isi (bukan di dasar kanvas) supaya tidak ada celah menggantung. */
+  /* Footer ikut tergeser turun bersama isi, jadi batas bawahnya dikurangi geserAtas. */
   const footerTop = tinggiLebih
-    ? Math.min(height / posterScale - footerHeight - 31, isiBawah + 52)
+    ? Math.min(height / posterScale - geserAtas - footerHeight - 31, isiBawah + 52)
     : height / posterScale - footerHeight - 31
   const fotoTampil = !hiddenLayers.has('photos')
   photoDrag.hidden = !photoCount || !fotoTampil
@@ -1797,6 +1823,15 @@ function syncSizeChips() {
 }
 function syncSizeControls() {
   if (!widthInput) return
+  /* Batas tinggi mengikuti lebar: slider & kotak angka tidak bisa melewatinya. */
+  const [bawahTinggi, atasTinggi] = batasTinggi(posterWidth)
+  if (!posterHeightAuto) posterHeight = tinggiDalamBatas(posterHeight, posterWidth)
+  for (const kotak of [heightInput, heightNum]) {
+    if (!kotak) continue
+    kotak.min = String(bawahTinggi)
+    kotak.max = String(atasTinggi)
+  }
+  if (heightNum) heightNum.title = 'Tinggi ' + bawahTinggi + '–' + atasTinggi + ' px'
   widthInput.value = posterWidth
   heightInput.value = posterHeight
   heightInput.disabled = posterHeightAuto
@@ -1835,10 +1870,11 @@ for (const button of sizeButtons) button.addEventListener('click', () => setPost
 widthInput?.addEventListener('input', () => {
   posterWidth = Number(widthInput.value)
   posterSize = 'custom'
+  if (!posterHeightAuto) posterHeight = tinggiDalamBatas(posterHeight, posterWidth)
   syncSizeChips(); syncSizeControls(); showPresetLayouts(); render(); save()
 })
 heightInput?.addEventListener('input', () => {
-  posterHeight = Number(heightInput.value)
+  posterHeight = tinggiDalamBatas(Number(heightInput.value), posterWidth)
   posterHeightAuto = false
   posterSize = 'custom'
   syncSizeChips(); syncSizeControls(); showPresetLayouts(); render(); save()
@@ -1867,13 +1903,16 @@ function terapkanLebarKetikan(nilai, final) {
   if (px === null) { if (final) syncSizeControls(); return }
   posterWidth = px
   posterSize = 'custom'
+  /* Tinggi ikut dikunci ke rentang baru supaya bentuk poster tetap masuk akal. */
+  if (!posterHeightAuto) posterHeight = tinggiDalamBatas(posterHeight, posterWidth)
   if (final) syncSizeControls()
   syncSizeChips(); showPresetLayouts(); save(); render()
 }
 function terapkanTinggiKetikan(nilai, final) {
-  const px = final ? pxTerketik(nilai, HEIGHT_MIN, HEIGHT_MAX) : pxSementara(nilai, HEIGHT_MIN, HEIGHT_MAX)
+  const [bawah, atas] = batasTinggi(posterWidth)
+  const px = final ? pxTerketik(nilai, bawah, atas) : pxSementara(nilai, bawah, atas)
   if (px === null) { if (final) syncSizeControls(); return }
-  posterHeight = px
+  posterHeight = tinggiDalamBatas(px, posterWidth)
   posterHeightAuto = false
   posterSize = 'custom'
   if (final) syncSizeControls()
