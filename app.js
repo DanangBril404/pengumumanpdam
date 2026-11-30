@@ -4143,6 +4143,64 @@ function bangunPilihanLapangan() {
       tanggal.append(lapChip(label, aktifTanggal === nilai, () => setNilai('startDate', nilai)))
     }
   }
+  /* 4. Selesai pengerjaan: sampai selesai atau tanggal + jam */
+  const modeSelesai = document.querySelector('#lap-mode-selesai')
+  const jadwalSelesai = document.querySelector('#lap-selesai-jadwal')
+  const tanggalSelesai = document.querySelector('#lap-tanggal-selesai')
+  const waktuSelesai = document.querySelector('#lap-waktu-selesai')
+  const sinkronSelesai = () => {
+    const sampai = form.elements.finishMode.value === 'until'
+    if (jadwalSelesai) jadwalSelesai.hidden = sampai
+  }
+  if (modeSelesai) {
+    modeSelesai.replaceChildren()
+    const sampaiSekarang = form.elements.finishMode.value === 'until'
+    modeSelesai.append(lapChip('Sampai selesai', sampaiSekarang, () => {
+      setNilai('finishMode', 'until')
+      sinkronSelesai()
+    }))
+    modeSelesai.append(lapChip('Tanggal & jam', !sampaiSekarang, () => {
+      setNilai('finishMode', 'scheduled')
+      sinkronSelesai()
+    }))
+  }
+  if (tanggalSelesai) {
+    tanggalSelesai.replaceChildren()
+    const sekarangSelesai = new Date()
+    const iso = (d) => d.toISOString().slice(0, 10)
+    const hari = (tambah) => { const d = new Date(sekarangSelesai); d.setDate(d.getDate() + tambah); return iso(d) }
+    const aktifSelesai = form.elements.endDate.value
+    for (const [label, nilai] of [['Hari ini', hari(0)], ['Besok', hari(1)], ['Lusa', hari(2)]]) {
+      tanggalSelesai.append(lapChip(label, aktifSelesai === nilai, () => {
+        setNilai('finishMode', 'scheduled')
+        setNilai('endDate', nilai)
+        sinkronSelesai()
+        if (modeSelesai) {
+          for (const tombol of modeSelesai.querySelectorAll('.lap-chip')) {
+            tombol.setAttribute('aria-pressed', String(tombol.textContent === 'Tanggal & jam'))
+          }
+        }
+      }))
+    }
+  }
+  if (waktuSelesai) {
+    if (!waktuSelesai.options.length) {
+      for (let jam = 0; jam < 24; jam++) {
+        for (const menit of ['00', '30']) {
+          const nilai = String(jam).padStart(2, '0') + ':' + menit
+          waktuSelesai.add(new Option(nilai, nilai))
+        }
+      }
+    }
+    if (form.elements.endTime.value) waktuSelesai.value = form.elements.endTime.value
+    waktuSelesai.onchange = () => {
+      setNilai('finishMode', 'scheduled')
+      setNilai('endTime', waktuSelesai.value)
+      sinkronSelesai()
+    }
+  }
+  sinkronSelesai()
+
   const waktu = document.querySelector('#lap-waktu')
   if (waktu) {
     if (!waktu.options.length) {
