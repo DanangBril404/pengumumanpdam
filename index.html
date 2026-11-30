@@ -345,6 +345,11 @@ body.mode-lapangan{padding-bottom:96px}
   font-weight:800;font-size:14px;color:var(--ink)}
 .lap-template button[aria-pressed="true"]{background:var(--grad-blue);border-color:#0b4d7a;color:#fff}
 .lap-template .lap-nav{background:#eaf6fd;font-size:15px}
+
+.lap-edit-imbauan{display:grid;gap:8px;background:#f2fbff;border:1px solid #cfe4f2;border-radius:12px;padding:10px}
+.lap-edit-imbauan[hidden]{display:none}
+.lap-edit-imbauan textarea{font-size:14px}
+.lap-teks{white-space:pre-line}
 </style>
 </head>
 <body>
@@ -490,7 +495,10 @@ body.mode-lapangan{padding-bottom:96px}
 <section class="lap-panel" id="lap-2" hidden>
 <h2>Imbauan pelanggan</h2>
 <p class="lap-teks" id="lap-imbauan"></p>
-<textarea id="lap-imbauan-edit" rows="4" hidden></textarea>
+<div class="lap-edit-imbauan" id="lap-imbauan-form" hidden>
+<label class="lap-jam">Judul / Imbauan<input id="lap-imbauan-judul" maxlength="48" placeholder="IMBAUAN PELANGGAN"></label>
+<label class="lap-jam">Isi imbauan<textarea id="lap-imbauan-edit" rows="4" maxlength="250" placeholder="Tulis isi imbauan untuk pelanggan"></textarea></label>
+</div>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-2" type="button">Kembali</button><button class="btn" id="lap-edit-imbauan" type="button">Edit</button><button class="btn primary" id="lap-lanjut-2" type="button">Lanjutkan</button></div>
 </section>
 <section class="lap-panel" id="lap-3" hidden>
@@ -510,4 +518,4 @@ body.mode-lapangan{padding-bottom:96px}
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi"><button class="btn" id="lap-ubah-data" type="button">Ubah data</button><button class="btn primary" id="lap-unduh" type="button">Unduh PNG</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202c"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202d"></script></body></html>

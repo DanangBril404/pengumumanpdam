@@ -4219,13 +4219,18 @@ function bangunPilihanLapangan() {
 /* Langkah 2: imbauan */
 function lapTampilkanImbauan() {
   const teks = document.querySelector('#lap-imbauan')
+  const kotak = document.querySelector('#lap-imbauan-form')
+  const judul = document.querySelector('#lap-imbauan-judul')
   const sunting = document.querySelector('#lap-imbauan-edit')
+  const judulIsi = form.elements.adviceTitle.value || 'IMBAUAN PELANGGAN'
   const isi = form.elements.advice.value || 'Belum ada imbauan.'
-  if (teks) { teks.textContent = isi; teks.hidden = false }
-  if (sunting) {
-    sunting.value = form.elements.advice.value
-    sunting.hidden = true
+  if (teks) {
+    teks.textContent = judulIsi + '\n' + isi
+    teks.hidden = false
   }
+  if (kotak) kotak.hidden = true
+  if (judul) judul.value = form.elements.adviceTitle.value
+  if (sunting) sunting.value = form.elements.advice.value
 }
 
 /* Langkah 3: media pengerjaan */
@@ -4354,25 +4359,36 @@ document.querySelector('#lap-kembali-2')?.addEventListener('click', () => lapTam
 
 document.querySelector('#lap-edit-imbauan')?.addEventListener('click', () => {
   const teks = document.querySelector('#lap-imbauan')
+  const kotak = document.querySelector('#lap-imbauan-form')
+  const judul = document.querySelector('#lap-imbauan-judul')
   const sunting = document.querySelector('#lap-imbauan-edit')
-  if (!sunting) return
   const tombolEdit = document.querySelector('#lap-edit-imbauan')
-  const terbuka = !sunting.hidden
+  if (!kotak || !sunting) return
+  const terbuka = !kotak.hidden
   if (terbuka) {
+    /* Simpan: judul dan isi imbauan sekaligus. */
+    setNilai('adviceTitle', judul ? judul.value : '')
     setNilai('advice', sunting.value)
     lapTampilkanImbauan()
     if (tombolEdit) tombolEdit.textContent = 'Edit'
     return
   }
-  sunting.hidden = false
+  if (judul) judul.value = form.elements.adviceTitle.value
+  sunting.value = form.elements.advice.value
+  kotak.hidden = false
   if (teks) teks.hidden = true
   if (tombolEdit) tombolEdit.textContent = 'Simpan'
-  sunting.focus()
+  if (judul) judul.focus()
 })
 
 document.querySelector('#lap-lanjut-2')?.addEventListener('click', () => {
+  const kotak = document.querySelector('#lap-imbauan-form')
   const sunting = document.querySelector('#lap-imbauan-edit')
-  if (sunting && !sunting.hidden) setNilai('advice', sunting.value)
+  const judul = document.querySelector('#lap-imbauan-judul')
+  if (kotak && !kotak.hidden) {
+    setNilai('adviceTitle', judul ? judul.value : '')
+    setNilai('advice', sunting ? sunting.value : '')
+  }
   lapPerbaruiMedia()
   lapPesan('')
   lapLanjutSekali = false
