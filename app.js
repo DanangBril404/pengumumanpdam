@@ -2601,6 +2601,7 @@ function jumlahFotoAktif() {
 function buatTatanan(name, id = buatId()) {
   return {
     id, name, template, size: posterSize, photos: jumlahFotoAktif(),
+    canvas: { width: posterWidth, height: posterHeight, auto: posterHeightAuto },
     photoLayout: form.elements.photoLayout.value,
     positions: structuredClone(blockPositions), layers: structuredClone(decorationLayers),
     sizes: structuredClone(blockSizes), hidden: [...hiddenLayers], gaya: structuredClone(gayaAset),
@@ -2643,6 +2644,7 @@ function showPresetLayouts() {
     presetLayoutList.append(kosong)
   }
   showTatananMenu(daftar)
+  if (typeof renderTatananPopup === 'function' && document.querySelector('#panel-tatanan')?.dataset.buka === 'true') renderTatananPopup()
   const tombolSimpan = document.querySelector('#save-preset-layout')
   if (tombolSimpan) tombolSimpan.title = daftar.length >= TATANAN_MAKS
     ? 'Sudah 5 tatanan — hapus salah satu lewat tombol ⚙'
@@ -2689,6 +2691,13 @@ async function pakaiTatanan(id) {
   const layout = savedLayouts.find(item => item.id === id)
   if (!layout) return
   if (layout.size && sizePresets[layout.size] && layout.size !== posterSize) setPosterSize(layout.size, false)
+  /* Ukuran Bebas ikut dipulihkan supaya tatanan benar-benar sama. */
+  if (layout.size === 'custom' && layout.canvas) {
+    posterWidth = Number(layout.canvas.width) || posterWidth
+    posterHeightAuto = layout.canvas.auto !== false
+    posterHeight = Number(layout.canvas.height) || posterHeight
+  }
+  if (typeof syncSizeControls === 'function') syncSizeControls()
   for (const layer of decorationLayers) {
     posterBlocks.get(layer.id)?.handle.remove()
     posterBlocks.delete(layer.id)
@@ -3753,3 +3762,134 @@ async function loadServerData() {
   }
 }
 loadServerData()
+
+/* ---------- Popup Tatanan (tombol di samping Potrait/Persegi/Story/Bebas) ---------- */
+const panelTatanan = document.querySelector('#panel-tatanan')
+const tombolBukaTatanan = document.querySelector('#buka-tatanan')
+const daftarTatananEl = document.querySelector('#tatanan-daftar')
+const statusTatananEl = document.querySelector('#tatanan-status')
+const namaTatananEl = document.querySelector('#tatanan-nama')
+const sertakanUkuranEl = document.querySelector('#tatanan-sertakan-ukuran')
+
+function statusPopupTatanan(pesan) {
+  if (!statusTatananEl) return
+  statusTatananEl.textContent = pesan
+  statusTatananEl.hidden = !pesan
+}
+
+function renderTatananPopup() {
+  if (!daftarTatananEl) return
+  daftarTatananEl.replaceChildren()
+  if (!savedLayouts.length) {
+    const kosong = document.createElement('p')
+    kosong.className = 'tatanan-kosong'
+    kosong.textContent = 'Belum ada tatanan. Atur poster sesuai keinginan, lalu tekan "Tambah tatanan dari tampilan ini".'
+    daftarTatananEl.append(kosong)
+    return
+  }
+  for (const item of savedLayouts) {
+    const kartu = document.createElement('div')
+    kartu.className = 'tatanan-kartu'
+    kartu.dataset.aktif = String(item.id === tatananAktifId)
+    kartu.setAttribute('role', 'listitem')
+    const info = document.createElement('div')
+    info.className = 'info'
+    const nama = document.createElement('strong')
+    nama.textContent = item.name || 'Tanpa nama'
+    const foto = Number(item.photos || 0)
+    const ukuran = item.size ? (labelUkuran[item.size] || item.size) : 'Semua ukuran'
+    const kanvas = item.size === 'custom' && item.canvas
+      ? item.canvas.width + '×' + (item.canvas.auto ? 'otomatis' : item.canvas.height) : ''
+    const ket = document.createElement('small')
+    ket.textContent = [ukuran, foto ? foto + ' foto' : 'tanpa foto', kanvas].filter(Boolean).join(' · ')
+    info.append(nama, ket)
+    const pakai = document.createElement('button')
+    pakai.type = 'button'
+    pakai.className = 'btn primary'
+    pakai.textContent = 'Terapkan'
+    pakai.addEventListener('click', async () => {
+      await pakaiTatanan(item.id)
+      renderTatananPopup()
+      statusPopupTatanan('Tatanan "' + (item.name || 'tanpa nama') + '" diterapkan.')
+    })
+    const hapus = document.createElement('button')
+    hapus.type = 'button'
+    hapus.className = 'btn danger'
+    hapus.textContent = 'Hapus'
+    hapus.addEventListener('click', () => {
+      if (!confirm('Hapus tatanan "' + (item.name || 'tanpa nama') + '"?')) return
+      hapusTatanan(item.id)
+      renderTatananPopup()
+      statusPopupTatanan('Tatanan dihapus.')
+    })
+    kartu.append(info, pakai, hapus)
+    daftarTatananEl.append(kartu)
+  }
+}
+
+function bukaPopupTatanan(buka = true) {
+  if (!panelTatanan) return
+  panelTatanan.dataset.buka = String(buka)
+  panelTatanan.setAttribute('aria-hidden', String(!buka))
+  if (tombolBukaTatanan) tombolBukaTatanan.dataset.aktif = String(buka)
+  if (!buka) return
+  renderTatananPopup()
+  if (!namaTatananEl.value) {
+    namaTatananEl.value = 'Tatanan ' + (savedLayouts.length + 1) + ' — ' + labelUkuran[posterSize]
+  }
+}
+
+tombolBukaTatanan?.addEventListener('click', () => bukaPopupTatanan(panelTatanan?.dataset.buka !== 'true'))
+document.querySelector('#tutup-tatanan')?.addEventListener('click', () => bukaPopupTatanan(false))
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && panelTatanan?.dataset.buka === 'true') bukaPopupTatanan(false)
+})
+
+document.querySelector('#tambah-tatanan')?.addEventListener('click', () => {
+  const nama = (namaTatananEl.value || '').trim() ||
+    ('Tatanan ' + (savedLayouts.length + 1) + ' — ' + labelUkuran[posterSize])
+  const layout = buatTatanan(nama)
+  if (!sertakanUkuranEl.checked) {
+    layout.size = ''
+    layout.canvas = null
+  }
+  const next = [...savedLayouts, layout]
+  if (!storeLocal(savedLayoutsKey, next)) {
+    statusPopupTatanan('Penyimpanan browser penuh. Hapus tatanan lama terlebih dahulu.')
+    return
+  }
+  savedLayouts = next
+  tatananAktifId = layout.id
+  renderTatananPopup()
+  showSavedLayouts(layout.id)
+  showPresetLayouts()
+  namaTatananEl.value = 'Tatanan ' + (savedLayouts.length + 1) + ' — ' + labelUkuran[posterSize]
+  statusPopupTatanan('Tatanan "' + nama + '" ditambahkan.')
+})
+
+/* Kepala popup tatanan bisa digeser. */
+;(function pasangGeserTatanan() {
+  const kepala = panelTatanan?.querySelector('.head')
+  if (!kepala) return
+  let geser = null
+  kepala.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || (event.target.closest && event.target.closest('button'))) return
+    const kotak = panelTatanan.getBoundingClientRect()
+    panelTatanan.style.transform = 'none'
+    panelTatanan.style.left = kotak.left + 'px'
+    panelTatanan.style.top = kotak.top + 'px'
+    geser = { id: event.pointerId, dx: event.clientX - kotak.left, dy: event.clientY - kotak.top }
+    try { kepala.setPointerCapture(event.pointerId) } catch {}
+  })
+  kepala.addEventListener('pointermove', event => {
+    if (!geser || event.pointerId !== geser.id) return
+    const lebar = panelTatanan.offsetWidth
+    const tinggi = panelTatanan.offsetHeight
+    panelTatanan.style.left = Math.max(4, Math.min(window.innerWidth - lebar - 4, event.clientX - geser.dx)) + 'px'
+    panelTatanan.style.top = Math.max(4, Math.min(window.innerHeight - tinggi - 4, event.clientY - geser.dy)) + 'px'
+  })
+  const lepas = () => { geser = null }
+  kepala.addEventListener('pointerup', lepas)
+  kepala.addEventListener('pointercancel', lepas)
+  kepala.addEventListener('lostpointercapture', lepas)
+})()
