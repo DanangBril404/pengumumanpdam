@@ -305,9 +305,6 @@ const videoSlots = []
 let backsoundDipilih = ''
 let daftarBacksound = []
 const posterWrap = document.querySelector('#poster-wrap')
-const repairSpray = document.querySelector('#repair-spray')
-const motion = document.querySelector('#motion')
-const motionControl = document.querySelector('#motion-control')
 const iconPaths = socialIcons.map(icon => new Path2D(icon.data))
 let draft = null
 try { draft = JSON.parse(localStorage.getItem(storageKey)) } catch {}
@@ -1169,7 +1166,6 @@ function render() {
   const [dark, bright, accent] = backdrop.colors
   const repair = Object.hasOwn(backdrops, template)
   const showArtwork = !hiddenLayers.has('artwork')
-  const animate = repair && showArtwork && backdrop.animation === 'water'
   const cause = selectedCause(f.cause)
   const preset = sizePresets[posterSize] || sizePresets.custom
   const width = Math.round(Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, Number(posterWidth) || 1080)))
@@ -1220,9 +1216,6 @@ function render() {
   const ruangH = Math.max(120, tinggiKotak - padY - 2)
   const pas = Math.min(ruangW, ruangH * width / height)
   posterWrap.style.width = Math.max(110, Math.round(pas * zoom)) + 'px'
-  repairSpray.style.setProperty('--spray-top', (429 * posterScale / height * 100) + '%')
-  motionControl.hidden = !animate
-  repairSpray.hidden = !animate || !motion.checked
   document.querySelector('#poster-size').textContent = canvas.width + ' × ' + height + ' px'
   canvas.setAttribute('aria-label', announcement(f))
   paintBackdrop(ctx, height, backdrop, showArtwork ? customBackground : null, baseColor, width)
@@ -1792,8 +1785,6 @@ stageEl.addEventListener('wheel', event => {
   setZoom(previewZoom + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP))
 }, { passive: false })
 
-motion.addEventListener('change', render)
-
 const gallery = document.querySelector('#background-gallery')
 const mediaStatus = document.querySelector('#media-status')
 const backgroundsKey = 'kabar-air-custom-backgrounds'
@@ -2251,7 +2242,7 @@ function pilihAset(id) {
     wadah = document.querySelector('#ornament-gallery')
   }
   if (wadah) {
-    wadah.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    wadah.scrollIntoView({ block: 'center' })
     wadah.classList.add('sorot-kolom')
     setTimeout(() => wadah.classList.remove('sorot-kolom'), 1500)
   }
