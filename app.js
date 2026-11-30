@@ -161,8 +161,8 @@ const sizePresets = {
   story: { width: 1080, height: 1920 },
   custom: { width: 1080 }
 }
-const WIDTH_MIN = 720, WIDTH_MAX = 1620
-const HEIGHT_MIN = 960, HEIGHT_MAX = 2600
+const WIDTH_MIN = 320, WIDTH_MAX = 2400
+const HEIGHT_MIN = 480, HEIGHT_MAX = 4000
 let posterSize = 'portrait'
 let posterWidth = 1080
 let posterHeight = 1350
@@ -1343,8 +1343,8 @@ const sizeButtons = [...document.querySelectorAll('[data-size]')]
 const widthInput = document.querySelector('#poster-width')
 const heightInput = document.querySelector('#poster-height')
 const heightAutoInput = document.querySelector('#poster-height-auto')
-const widthValue = document.querySelector('#poster-width-value')
-const heightValue = document.querySelector('#poster-height-value')
+const widthNum = document.querySelector('#poster-width-num')
+const heightNum = document.querySelector('#poster-height-num')
 function syncSizeChips() {
   for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === posterSize))
 }
@@ -1354,8 +1354,12 @@ function syncSizeControls() {
   heightInput.value = posterHeight
   heightInput.disabled = posterHeightAuto
   heightAutoInput.checked = posterHeightAuto
-  widthValue.textContent = posterWidth + ' px'
-  heightValue.textContent = posterHeightAuto ? 'Otomatis' : posterHeight + ' px'
+  /* Kotak angka px: bisa diketik manual, selalu sinkron dengan slider. */
+  if (widthNum) widthNum.value = posterWidth
+  if (heightNum) {
+    heightNum.disabled = posterHeightAuto
+    heightNum.value = posterHeightAuto ? '' : posterHeight
+  }
   /* Preset Potrait/Persegi/Story ukurannya tetap; slider hanya untuk Bebas. */
   const panel = document.querySelector('.size-custom')
   if (panel) panel.hidden = posterSize !== 'custom'
@@ -1397,6 +1401,48 @@ heightAutoInput?.addEventListener('change', () => {
   posterSize = 'custom'
   syncSizeChips(); syncSizeControls(); showPresetLayouts(); render(); save()
 })
+/* Kotak angka px untuk Lebar/Tinggi: ketik langsung, Enter atau keluar kotak
+   mengunci nilainya (dibatasi WIDTH_MIN..MAX / HEIGHT_MIN..MAX). */
+function pxTerketik(nilai, min, max) {
+  if (nilai === null || String(nilai).trim() === '') return null
+  const angka = Math.round(Number(nilai))
+  if (!Number.isFinite(angka)) return null
+  return Math.max(min, Math.min(max, angka))
+}
+function pxSementara(nilai, min, max) {
+  if (nilai === null || String(nilai).trim() === '') return null
+  const angka = Number(nilai)
+  if (!Number.isFinite(angka) || angka < min || angka > max) return null
+  return Math.round(angka)
+}
+function terapkanLebarKetikan(nilai, final) {
+  const px = final ? pxTerketik(nilai, WIDTH_MIN, WIDTH_MAX) : pxSementara(nilai, WIDTH_MIN, WIDTH_MAX)
+  if (px === null) { if (final) syncSizeControls(); return }
+  posterWidth = px
+  posterSize = 'custom'
+  if (final) syncSizeControls()
+  syncSizeChips(); showPresetLayouts(); save(); render()
+}
+function terapkanTinggiKetikan(nilai, final) {
+  const px = final ? pxTerketik(nilai, HEIGHT_MIN, HEIGHT_MAX) : pxSementara(nilai, HEIGHT_MIN, HEIGHT_MAX)
+  if (px === null) { if (final) syncSizeControls(); return }
+  posterHeight = px
+  posterHeightAuto = false
+  posterSize = 'custom'
+  if (final) syncSizeControls()
+  syncSizeChips(); showPresetLayouts(); save(); render()
+}
+for (const [kotak, terapkan] of [[widthNum, terapkanLebarKetikan], [heightNum, terapkanTinggiKetikan]]) {
+  if (!kotak) continue
+  kotak.addEventListener('input', () => terapkan(kotak.value, false))
+  kotak.addEventListener('change', () => terapkan(kotak.value, true))
+  kotak.addEventListener('blur', () => terapkan(kotak.value, true))
+  kotak.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    terapkan(kotak.value, true)
+  })
+}
 
 /* Zoom pratinjau desain (Pantau Desain) */
 const zoomIn = document.querySelector('#zoom-in')
