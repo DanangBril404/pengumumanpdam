@@ -435,6 +435,38 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 .pangkas-info{margin:0;font-size:12.5px;color:var(--muted)}
 #pangkas-pratinjau{width:100%;max-height:34vh;border-radius:12px;background:#062a47}
 .pangkas-ringkas{margin:0;text-align:center;font-weight:800;font-size:13px;color:#0b4d7a}
+.pangkas-wajib{margin:0;padding:12px 14px;border-radius:14px;text-align:center;
+  font-size:22px;font-weight:900;letter-spacing:.3px;color:#8c1220;background:#ffe3e6;
+  border:2px solid #ff8f9c;animation:pangkas-kedip 1.1s ease-in-out infinite}
+.pangkas-wajib[hidden]{display:none}
+@keyframes pangkas-kedip{0%,100%{opacity:1}50%{opacity:.62}}
+.pangkas-main{display:flex;align-items:center;gap:8px}
+.pangkas-main .btn{flex:0 0 auto}
+.pangkas-durasi{flex:1 1 auto;text-align:right;font-weight:800;font-size:13px;color:#0b4d7a}
+/* Progres nyata 0–100% saat memproses media */
+.lap-progres-kotak{position:relative;z-index:3;width:100%;padding:0 14px;display:grid;gap:6px;justify-items:center}
+.lap-progres{width:100%;height:10px;border-radius:99px;background:#ffffff3d;overflow:hidden}
+.lap-progres i{display:block;height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,#7ef0ff,#12b8c9);transition:width .12s linear}
+.lap-progres-angka,#lap-progres-angka{font-size:15px;font-weight:900;color:#fff;text-shadow:0 2px 8px #00000066}
+/* Sub menu pilih audio: naik dari bawah, latar tidak digelapkan */
+.lap-audio-lapis{position:fixed;left:0;right:0;bottom:0;z-index:118;display:flex;justify-content:center;
+  padding:0 0 env(safe-area-inset-bottom,0);pointer-events:auto}
+.lap-audio-lapis[hidden]{display:none}
+.lap-audio-kotak{width:100%;max-width:560px;max-height:70vh;overflow:auto;display:grid;gap:9px;padding:14px;
+  border-radius:20px 20px 0 0;background:linear-gradient(180deg,#ffffff,#eef9ff);
+  border-top:1px solid #bfe3f5;box-shadow:0 -14px 40px #062a4744}
+.lap-audio-kotak h3{margin:0;font-size:16px;color:var(--ink)}
+.lap-audio-info{margin:0;font-size:12.5px;color:var(--muted)}
+.lap-audio-daftar{display:grid;gap:7px}
+.lap-audio-baris{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;
+  background:#fff;border:1.5px solid #cfe4f2;cursor:pointer}
+.lap-audio-baris[aria-pressed="true"]{border-color:#12b8c9;background:#e6fbff;box-shadow:0 0 0 2px #12b8c955}
+.lap-audio-baris .btn{flex:0 0 auto;min-width:42px;justify-content:center;padding:7px 10px}
+.lap-audio-nama{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:700;color:#0b3d5c;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lap-audio-kosong{margin:0;padding:10px;border-radius:12px;background:#fff7e0;border:1px solid #f2d78a;
+  font-size:12.5px;color:#7a5a06}
 </style>
 </head>
 <body>
@@ -618,7 +650,7 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 <div class="lap-slot-isi"><div class="lap-thumb" id="lap-thumb-2" hidden></div>
 <div class="lap-slot-info"><p class="lap-terima" id="lap-terima-2" hidden>✓ Foto sudah diterima</p><p class="lap-nama" id="lap-nama-2">Belum ada media</p></div></div>
 <button class="btn primary" type="button" data-slot="2" data-kamera="1" id="lap-kamera-2">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="2" data-kamera="0" id="lap-galeri-2">Pilih dari galeri</button></div>
-<div class="lap-gelombang" id="lap-gelombang" hidden><span></span><span></span><span></span><p id="lap-gelombang-teks">Memproses media…</p></div>
+<div class="lap-gelombang" id="lap-gelombang" hidden><span></span><span></span><span></span><div class="lap-progres-kotak"><p id="lap-gelombang-teks">Memproses media…</p><div class="lap-progres"><i id="lap-progres-isi"></i></div><b id="lap-progres-angka">0%</b></div></div>
 <p class="lap-peringatan" id="lap-peringatan" hidden></p>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-3" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-3" type="button">Lanjut</button></div>
 <input id="lap-file" class="lap-file" type="file" accept="image/*,video/*" aria-hidden="true" tabindex="-1">
@@ -639,15 +671,26 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi lap-aksi-kecil"><button class="btn btn-kecil" id="lap-ubah-data" type="button">Ubah data</button><button class="btn btn-kecil primary" id="lap-unduh" type="button">Unduh Gambar</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203r"></script><div class="pangkas" id="pangkas-video" hidden>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203t"></script><div class="pangkas" id="pangkas-video" hidden>
 <div class="pangkas-kotak">
-<h3>Pangkas video</h3>
-<p class="pangkas-info" id="pangkas-info">Video lebih dari 30 detik — pilih bagian yang dipakai.</p>
+<h3>Potong video</h3>
+<p class="pangkas-wajib" id="pangkas-wajib" hidden>Video harus 30 detik</p>
+<p class="pangkas-info" id="pangkas-info">Geser ke kanan / kiri untuk memilih bagian 30 detik.</p>
 <video id="pangkas-pratinjau" playsinline muted></video>
-<label class="lap-jam">Mulai <input id="pangkas-mulai" type="range" min="0" max="60" step="0.5" value="0"></label>
-<label class="lap-jam">Selesai <input id="pangkas-selesai" type="range" min="0" max="60" step="0.5" value="30"></label>
-<p class="pangkas-ringkas" id="pangkas-ringkas">00:00 – 00:30 · 30 detik</p>
-<div class="lap-aksi"><button class="btn" id="pangkas-batal" type="button">Batal</button><button class="btn primary" id="pangkas-pakai" type="button">Pakai bagian ini</button></div>
+<div class="pangkas-main"><button class="btn" id="pangkas-putar" type="button">▶ Putar bagian ini</button>
+<span class="pangkas-durasi" id="pangkas-durasi">00:00 – 00:30</span></div>
+<label class="lap-jam">Geser bagian <input id="pangkas-geser" type="range" min="0" max="0" step="0.5" value="0"></label>
+<p class="pangkas-ringkas" id="pangkas-ringkas">Bagian terpilih: 30 detik</p>
+<div class="lap-aksi"><button class="btn" id="pangkas-batal" type="button">Batal</button><button class="btn primary" id="pangkas-pakai" type="button">Lanjutkan</button></div>
+</div>
+</div>
+
+<div class="lap-audio-lapis" id="lap-audio" hidden>
+<div class="lap-audio-kotak">
+<h3>Pilih audio</h3>
+<p class="lap-audio-info" id="lap-audio-info">Audio disiapkan di server — dipakai sebagai backsound video.</p>
+<div class="lap-audio-daftar" id="lap-audio-daftar"></div>
+<div class="lap-aksi"><button class="btn" id="lap-audio-lewat" type="button">Tanpa audio</button><button class="btn primary" id="lap-audio-lanjut" type="button">Lanjutkan</button></div>
 </div>
 </div>
 </body></html>

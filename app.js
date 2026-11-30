@@ -1,4 +1,8 @@
 const form = document.querySelector('#editor')
+/* Awalan alamat backend. Kosong bila satu domain; bisa dipaksa lewat ?api=https://...
+   Wajib dideklarasikan di paling atas: muatDaftarBacksound() dipanggil saat init,
+   dan bila studioApi belum terinisialisasi, fetch audio gagal diam-diam (TDZ). */
+const studioApi = new URLSearchParams(location.search).get('api') || ''
 
 /* ---------- Akordion "Detail pengumuman": hanya satu bagian terbuka ---------- */
 const daftarAkordion = [...document.querySelectorAll('details.acc')]
@@ -320,11 +324,14 @@ const photos = [null, null]
 const videoSlots = []
 /* Alamat MP3 terpilih untuk backsound video (kosong = tanpa backsound). */
 let backsoundDipilih = ''
+let backsoundDipilihNama = ''
 let daftarBacksound = []
 const posterWrap = document.querySelector('#poster-wrap')
 const iconPaths = socialIcons.map(icon => new Path2D(icon.data))
 let draft = null
 try { draft = JSON.parse(localStorage.getItem(storageKey)) } catch {}
+if (typeof draft?.backsound === 'string') backsoundDipilih = draft.backsound
+if (typeof draft?.backsoundDipilihNama === 'string') backsoundDipilihNama = draft.backsoundDipilihNama
 fonts = draft?.fonts && typeof draft.fonts === 'object' ? { ...draft.fonts } : {}
 baseColor = typeof draft?.baseColor === 'string' ? draft.baseColor : ''
 /* Warna banner: 'asli' (bawaan template), 'latar' (ikut warna latar + memudar), 'custom' (pilih sendiri). */
@@ -1580,7 +1587,7 @@ function announcement(f) {
 }
 
 function save() {
-  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, warnaBanner, bannerMode, gradasiMode, gradasiAtas, gradasiBawah, posterSize, posterWidth, posterHeight, posterHeightAuto })) } catch {}
+  try { localStorage.setItem(storageKey, JSON.stringify({ values: fields(), template, editableCauses: true, blockPositions, blockPositionsByPreset: { ...blockPositionsByPreset, [posterSize]: blockPositions }, magnetEnabled, decorationLayers, hiddenLayers: [...hiddenLayers], fonts, baseColor, warnaBanner, bannerMode, gradasiMode, gradasiAtas, gradasiBawah, posterSize, posterWidth, posterHeight, posterHeightAuto, backsound: backsoundDipilih, backsoundDipilihNama })) } catch {}
 }
 
 /* Kolom yang hanya muncul sesuai pilihan: judul sendiri, judul & rincian penyebab. */
@@ -2341,121 +2348,187 @@ function lepasVideo(item) {
 }
 
 
-/* ---------- Kompres otomatis & pangkas video (maks 30 detik) ---------- */
+/* ---------- Video: muat dengan progres nyata → potong 30 detik → susun → pilih audio ---------- */
 const BATAS_DURASI_VIDEO = 30
-const BATAS_BERKAS_VIDEO = 8 * 1024 * 1024
 const LEBAR_MAKS_VIDEO = 1280
 const BITRATE_VIDEO = 2500000
+const BATAS_BERKAS_VIDEO = 200 * 1024 * 1024
 
 function detikKeTeks(detik) {
   const total = Math.max(0, Math.round(detik))
   return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0')
 }
 
-/* Baca durasi & ukuran video tanpa mengunduh seluruh berkas. */
-function bacaInfoVideo(file) {
+/* Baca berkas sedikit demi sedikit supaya angka 0–100% benar-benar nyata. */
+async function bacaBerkasBerprogres(file, lapor) {
+  const total = file.size || 1
+  if (!file.stream) {
+    lapor(0.05)
+    const isi = await file.arrayBuffer()
+    lapor(0.9)
+    return new Blob([isi], { type: file.type })
+  }
+  const pembaca = file.stream().getReader()
+  const potongan = []
+  let terbaca = 0
+  while (true) {
+    const { done, value } = await pembaca.read()
+    if (done) break
+    potongan.push(value)
+    terbaca += value.length
+    lapor(Math.min(1, terbaca / total))
+  }
+  return new Blob(potongan, { type: file.type })
+}
+
+/* Tunggu sampai video benar-benar bisa diputar (bukan sekadar metadata). */
+function tungguSiapPutar(video, url) {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const el = document.createElement('video')
-    el.preload = 'metadata'
-    el.muted = true
-    el.playsInline = true
-    el.setAttribute('playsinline', '')
-    let selesai = false
-    const bersih = () => { try { URL.revokeObjectURL(url) } catch {} }
+    let beres = false
     const timer = setTimeout(() => {
-      if (selesai) return
-      selesai = true
-      bersih()
+      if (beres) return
+      beres = true
+      try { URL.revokeObjectURL(url) } catch {}
       reject(new Error('Video terlalu lama dimuat. Coba berkas yang lebih kecil.'))
     }, 45000)
-    el.addEventListener('loadedmetadata', () => {
-      if (selesai) return
-      selesai = true
+    const lanjut = () => {
+      if (beres) return
+      beres = true
       clearTimeout(timer)
-      resolve({
-        url,
-        video: el,
-        duration: Number(el.duration) || 0,
-        width: el.videoWidth || 720,
-        height: el.videoHeight || 1280
-      })
-    }, { once: true })
-    el.addEventListener('error', () => {
-      if (selesai) return
-      selesai = true
+      resolve()
+    }
+    const gagal = () => {
+      if (beres) return
+      beres = true
       clearTimeout(timer)
-      bersih()
-      reject(new Error('Video tidak dapat dibuka. Coba MP4 atau WebM lain.'))
-    }, { once: true })
-    el.src = url
+      try { URL.revokeObjectURL(url) } catch {}
+      reject(new Error('Video tidak dapat dibuka. Coba rekam ulang atau pakai MP4/WebM lain.'))
+    }
+    video.addEventListener('canplay', lanjut, { once: true })
+    video.addEventListener('loadeddata', lanjut, { once: true })
+    video.addEventListener('error', gagal, { once: true })
+    video.src = url
+    try { video.load() } catch {}
   })
 }
 
-/* Dialog pangkas: muncul bila video lebih dari 30 detik. */
+/* Tahap 1 — muat video, tampilkan progres 0–100% sampai video bisa diputar. */
+async function muatVideoBerprogres(file, lapor = () => {}) {
+  if (file.size > BATAS_BERKAS_VIDEO) {
+    throw new Error('Berkas video terlalu besar (lebih dari ' +
+      Math.round(BATAS_BERKAS_VIDEO / 1048576) + ' MB). Rekam lebih singkat.')
+  }
+  lapor('Membaca video…', 0)
+  const blob = await bacaBerkasBerprogres(file, bagian => lapor('Membaca video…', bagian * 0.9))
+  const url = URL.createObjectURL(blob)
+  const video = document.createElement('video')
+  video.preload = 'auto'
+  video.muted = true
+  video.playsInline = true
+  video.setAttribute('playsinline', '')
+  lapor('Menyiapkan pemutar video…', 0.92)
+  await tungguSiapPutar(video, url)
+  lapor('Video siap diputar', 1)
+  return {
+    url,
+    video,
+    duration: Number(video.duration) || 0,
+    width: video.videoWidth || 720,
+    height: video.videoHeight || 1280,
+    ukuran: blob.size
+  }
+}
+
+/* Tahap 2 — potong video: jendela tetap 30 detik, digeser kanan–kiri. */
 function mintaPangkasVideo(info) {
   return new Promise(resolve => {
     const kotak = document.querySelector('#pangkas-video')
     const pratinjau = document.querySelector('#pangkas-pratinjau')
-    const mulaiEl = document.querySelector('#pangkas-mulai')
-    const selesaiEl = document.querySelector('#pangkas-selesai')
+    const geser = document.querySelector('#pangkas-geser')
     const ringkas = document.querySelector('#pangkas-ringkas')
+    const durasiTeks = document.querySelector('#pangkas-durasi')
     const infoEl = document.querySelector('#pangkas-info')
+    const wajib = document.querySelector('#pangkas-wajib')
     const tombolPakai = document.querySelector('#pangkas-pakai')
     const tombolBatal = document.querySelector('#pangkas-batal')
-    if (!kotak || !mulaiEl || !selesaiEl) {
-      resolve({ mulai: 0, selesai: Math.min(BATAS_DURASI_VIDEO, info.duration) })
+    const tombolPutar = document.querySelector('#pangkas-putar')
+    const total = Math.max(0, info.duration)
+    const cukup = total >= BATAS_DURASI_VIDEO - 0.4
+    if (!kotak || !geser || !tombolPakai || !tombolBatal) {
+      resolve(cukup ? { mulai: 0, selesai: Math.min(total, BATAS_DURASI_VIDEO) } : null)
       return
     }
-    const total = Math.max(1, Math.round(info.duration * 10) / 10)
+    if (wajib) wajib.hidden = cukup
     if (infoEl) {
-      infoEl.textContent = 'Video ' + Math.round(info.duration) +
-        ' detik — maksimal ' + BATAS_DURASI_VIDEO + ' detik. Geser untuk memilih bagian yang dipakai.'
+      infoEl.hidden = !cukup
+      infoEl.textContent = cukup
+        ? 'Durasi video ' + Math.round(total) + ' detik. Geser ke kanan / kiri untuk memilih bagian ' +
+          BATAS_DURASI_VIDEO + ' detik.'
+        : ''
     }
-    for (const el of [mulaiEl, selesaiEl]) {
-      el.min = '0'
-      el.max = String(total)
-      el.step = '0.5'
-    }
-    mulaiEl.value = '0'
-    selesaiEl.value = String(Math.min(BATAS_DURASI_VIDEO, total))
+    const rentang = Math.max(0, Math.round((total - BATAS_DURASI_VIDEO) * 10) / 10)
+    geser.min = '0'
+    geser.max = String(rentang)
+    geser.step = '0.5'
+    geser.value = '0'
+    geser.disabled = !cukup
     if (pratinjau) {
       pratinjau.src = info.url
-      pratinjau.currentTime = 0
+      try { pratinjau.load() } catch {}
+      try { pratinjau.currentTime = 0 } catch {}
     }
-    const perbarui = (sumber) => {
-      let mulai = Number(mulaiEl.value)
-      let selesai = Number(selesaiEl.value)
-      if (selesai - mulai > BATAS_DURASI_VIDEO) {
-        if (sumber === 'mulai') selesai = Math.min(total, mulai + BATAS_DURASI_VIDEO)
-        else mulai = Math.max(0, selesai - BATAS_DURASI_VIDEO)
-      }
-      if (selesai <= mulai) selesai = Math.min(total, mulai + 1)
-      mulaiEl.value = String(mulai)
-      selesaiEl.value = String(selesai)
+    if (tombolPutar) tombolPutar.hidden = !cukup
+
+    const bagianTerpilih = () => {
+      const mulai = Math.min(Math.max(0, Number(geser.value) || 0), rentang)
+      const selesai = Math.min(total, mulai + BATAS_DURASI_VIDEO)
       if (ringkas) {
-        ringkas.textContent = detikKeTeks(mulai) + ' – ' + detikKeTeks(selesai) + ' · ' +
-          Math.round(selesai - mulai) + ' detik'
+        ringkas.textContent = 'Bagian terpilih: ' + detikKeTeks(mulai) + ' – ' + detikKeTeks(selesai) +
+          ' · ' + Math.round(selesai - mulai) + ' detik'
       }
-      if (pratinjau) {
-        try { pratinjau.currentTime = mulai } catch {}
-      }
+      if (durasiTeks) durasiTeks.textContent = detikKeTeks(mulai) + ' – ' + detikKeTeks(selesai)
       return { mulai, selesai }
     }
-    mulaiEl.oninput = () => perbarui('mulai')
-    selesaiEl.oninput = () => perbarui('selesai')
-    perbarui('selesai')
+    bagianTerpilih()
+
+    let pemantau = null
+    const hentikanPutar = () => {
+      if (pemantau) { clearInterval(pemantau); pemantau = null }
+      if (pratinjau) { try { pratinjau.pause() } catch {} }
+      if (tombolPutar) tombolPutar.textContent = '▶ Putar bagian ini'
+    }
+    if (tombolPutar) {
+      tombolPutar.onclick = () => {
+        if (!pratinjau) return
+        if (pemantau) { hentikanPutar(); return }
+        const { mulai, selesai } = bagianTerpilih()
+        try { pratinjau.currentTime = mulai } catch {}
+        tombolPutar.textContent = '⏸ Hentikan'
+        pratinjau.play().catch(() => hentikanPutar())
+        pemantau = setInterval(() => {
+          if (pratinjau.currentTime >= selesai - 0.06 || pratinjau.ended || pratinjau.paused) hentikanPutar()
+        }, 120)
+      }
+    }
+    geser.oninput = () => {
+      const { mulai } = bagianTerpilih()
+      if (pratinjau) { try { pratinjau.currentTime = mulai } catch {} }
+    }
+
     const tutup = hasil => {
+      hentikanPutar()
       kotak.hidden = true
-      mulaiEl.oninput = null
-      selesaiEl.oninput = null
+      geser.oninput = null
       tombolPakai.onclick = null
       tombolBatal.onclick = null
-      if (pratinjau) { try { pratinjau.pause() } catch {}; pratinjau.removeAttribute('src') }
+      if (tombolPutar) tombolPutar.onclick = null
+      tombolPakai.disabled = false
+      if (pratinjau) { pratinjau.removeAttribute('src'); try { pratinjau.load() } catch {} }
       resolve(hasil)
     }
-    tombolPakai.onclick = () => tutup({ mulai: Number(mulaiEl.value), selesai: Number(selesaiEl.value) })
+    tombolPakai.onclick = () => { if (cukup) tutup(bagianTerpilih()) }
     tombolBatal.onclick = () => tutup(null)
+    tombolPakai.disabled = !cukup
     kotak.hidden = false
   })
 }
@@ -2515,35 +2588,122 @@ async function kompresVideo(info, mulai, selesai, lapor = () => {}) {
   return new Blob(potongan, { type: jenisBlob })
 }
 
-/* Jalur unggah video: pangkas bila > 30 detik, kompres bila berkas berat/beresolusi besar. */
-async function siapkanVideo(file, lapor = () => {}) {
-  const info = await bacaInfoVideo(file)
-  let mulai = 0
-  let selesai = info.duration
-  let dipangkas = false
-  if (info.duration > BATAS_DURASI_VIDEO + 0.4) {
-    const pilihan = await mintaPangkasVideo(info)
-    if (!pilihan) {
-      try { URL.revokeObjectURL(info.url) } catch {}
-      throw new Error('Pemilihan bagian video dibatalkan.')
+/* Tahap 4 — pilih audio dari pustaka server (hanya muncul bila video diproses). */
+async function mintaPilihAudio() {
+  const kotak = document.querySelector('#lap-audio')
+  const daftarEl = document.querySelector('#lap-audio-daftar')
+  const infoEl = document.querySelector('#lap-audio-info')
+  const tombolLanjut = document.querySelector('#lap-audio-lanjut')
+  const tombolLewat = document.querySelector('#lap-audio-lewat')
+  try { await muatDaftarBacksound() } catch {}
+  if (!kotak || !daftarEl || !tombolLanjut || !tombolLewat) return null
+  const daftar = daftarBacksound.slice()
+  let terpilih = daftar.find(item => item.url === backsoundDipilih) || null
+  let pemutar = null
+
+  daftarEl.replaceChildren()
+  if (!daftar.length) {
+    const kosong = document.createElement('p')
+    kosong.className = 'lap-audio-kosong'
+    kosong.textContent = 'Belum ada audio di server. Unggah MP3 lewat menu Identitas & Video di tampilan desktop, lalu ulangi.'
+    daftarEl.append(kosong)
+  }
+  for (const item of daftar) {
+    const baris = document.createElement('div')
+    baris.className = 'lap-audio-baris'
+    baris.tabIndex = 0
+    baris.setAttribute('role', 'button')
+    baris.setAttribute('aria-pressed', String(Boolean(terpilih && terpilih.url === item.url)))
+    const tombol = document.createElement('button')
+    tombol.type = 'button'
+    tombol.className = 'btn'
+    tombol.textContent = '▶'
+    tombol.setAttribute('aria-label', 'Putar ' + (item.name || 'audio'))
+    const nama = document.createElement('span')
+    nama.className = 'lap-audio-nama'
+    nama.textContent = item.name || item.url
+    baris.append(tombol, nama)
+    tombol.addEventListener('click', async event => {
+      event.stopPropagation()
+      if (pemutar) { try { pemutar.pause() } catch {}; pemutar = null }
+      for (const lain of daftarEl.querySelectorAll('.lap-audio-baris button')) lain.textContent = '▶'
+      const audio = new Audio(item.url)
+      pemutar = audio
+      tombol.textContent = '⏸'
+      audio.addEventListener('ended', () => { tombol.textContent = '▶'; pemutar = null }, { once: true })
+      try { await audio.play() } catch { tombol.textContent = '▶'; pemutar = null }
+    })
+    const pilih = () => {
+      terpilih = item
+      for (const lain of daftarEl.querySelectorAll('.lap-audio-baris')) lain.setAttribute('aria-pressed', 'false')
+      baris.setAttribute('aria-pressed', 'true')
     }
-    mulai = pilihan.mulai
-    selesai = pilihan.selesai
-    dipangkas = true
+    baris.addEventListener('click', pilih)
+    baris.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pilih() }
+    })
+    daftarEl.append(baris)
   }
-  const terlaluBesar = file.size > BATAS_BERKAS_VIDEO
-  const resolusiBesar = Math.max(info.width, info.height) > LEBAR_MAKS_VIDEO
-  if (!dipangkas && !terlaluBesar && !resolusiBesar) {
-    return { video: info.video, url: info.url, nama: file.name }
+  if (infoEl) {
+    infoEl.textContent = daftar.length
+      ? 'Ada ' + daftar.length + ' audio di server. Ketuk satu untuk backsound video, lalu Lanjutkan.'
+      : 'Belum ada audio di server — bisa dilanjutkan tanpa audio.'
   }
-  lapor('Mengompres video…')
-  const blob = await kompresVideo(info, mulai, selesai,
-    bagian => lapor('Mengompres video… ' + Math.round(bagian * 100) + '%'))
+  return new Promise(resolve => {
+    const tutup = hasil => {
+      if (pemutar) { try { pemutar.pause() } catch {}; pemutar = null }
+      kotak.hidden = true
+      tombolLanjut.onclick = null
+      tombolLewat.onclick = null
+      resolve(hasil)
+    }
+    tombolLanjut.onclick = () => tutup(terpilih)
+    tombolLewat.onclick = () => tutup('tanpa')
+    kotak.hidden = false
+  })
+}
+
+function terapkanAudioTerpilih(pilihan) {
+  if (pilihan === 'tanpa') {
+    backsoundDipilih = ''
+    backsoundDipilihNama = ''
+  } else if (pilihan) {
+    backsoundDipilih = pilihan.url
+    backsoundDipilihNama = pilihan.name || ''
+  }
+  isiPilihanBacksound()
+  save()
+}
+
+/* Jalur unggah video: progres nyata → potong 30 detik → susun ulang → pilih audio. */
+async function siapkanVideo(file, lapor = () => {}, saatTahap = () => {}) {
+  saatTahap('muat')
+  const info = await muatVideoBerprogres(file, lapor)
+  saatTahap('potong')
+  const pilihan = await mintaPangkasVideo(info)
+  if (!pilihan) {
+    try { info.video.pause() } catch {}
+    try { URL.revokeObjectURL(info.url) } catch {}
+    throw new Error(info.duration < BATAS_DURASI_VIDEO - 0.4
+      ? 'Video harus 30 detik. Rekam ulang dengan durasi minimal 30 detik.'
+      : 'Pemotongan video dibatalkan.')
+  }
+  saatTahap('susun')
+  lapor('Menyusun video…', 0)
+  const blob = await kompresVideo(info, pilihan.mulai, pilihan.selesai,
+    bagian => lapor('Menyusun video…', bagian))
   try { URL.revokeObjectURL(info.url) } catch {}
-  const namaBaru = file.name.replace(/\.[^.]+$/, '') + '-kompres.' + (blob.type.includes('mp4') ? 'mp4' : 'webm')
+  const namaBaru = (file.name.replace(/\.[^.]+$/, '') || 'video') + '-30detik.' +
+    (blob.type.includes('mp4') ? 'mp4' : 'webm')
   const berkasBaru = new File([blob], namaBaru, { type: blob.type })
   const hasil = await loadVideoFile(berkasBaru)
   hasil.nama = namaBaru
+  hasil.durasiTerpotong = Math.round((pilihan.selesai - pilihan.mulai) * 10) / 10
+  saatTahap('audio')
+  terapkanAudioTerpilih(await mintaPilihAudio())
+  hasil.audioNama = backsoundDipilihNama
+  saatTahap('selesai')
+  lapor('Video 30 detik siap dipakai', 1)
   return hasil
 }
 
@@ -3738,7 +3898,9 @@ for (const [index, input] of photoInputs.entries()) {
     try {
       const berkasVideo = TIPE_VIDEO.includes(file.type) || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name)
       const media = berkasVideo
-        ? await siapkanVideo(file, pesan => { mediaStatus.textContent = pesan })
+        ? await siapkanVideo(file, (pesan, bagian) => {
+            mediaStatus.textContent = bagian == null ? pesan : pesan + ' ' + Math.round(bagian * 100) + '%'
+          })
         : await loadImageFile(file)
       if (revision !== photoRevisions[index]) { lepasVideo(media); return }
       lepasVideo(photos[index])
@@ -4240,8 +4402,6 @@ for (const layer of decorationLayers) if (!hiddenLayers.has(layer.id)) loadDecor
    Data dari backend admin (template, hiasan, jenis, penyebab, wilayah).
    Bila backend tidak tersedia, aplikasi tetap memakai daftar bawaan.
    ------------------------------------------------------------------ */
-const studioApi = new URLSearchParams(location.search).get('api') || ''
-
 /* Alamat gambar dari backend dipakai apa adanya bila satu domain; kalau aplikasi
    dibuka dari origin lain (mis. ?api=https://...), alamat /api/... diberi awalan API. */
 function alamatMedia(url) {
@@ -4923,6 +5083,17 @@ function lapPerbaruiMedia() {
   }
 }
 
+/* Progres nyata 0–100% pada animasi gelombang mode lapangan. */
+function lapProgres(pesan, bagian) {
+  const teks = document.querySelector('#lap-gelombang-teks')
+  const isi = document.querySelector('#lap-progres-isi')
+  const angka = document.querySelector('#lap-progres-angka')
+  if (teks && pesan) teks.textContent = pesan
+  const persen = Math.max(0, Math.min(100, Math.round((Number(bagian) || 0) * 100)))
+  if (isi) isi.style.width = persen + '%'
+  if (angka) angka.textContent = persen + '%'
+}
+
 function lapPesan(pesan) {
   if (!lapPeringatan) return
   lapPeringatan.textContent = pesan
@@ -4932,18 +5103,21 @@ function lapPesan(pesan) {
 async function lapUnggah(file, slot) {
   if (!file) return
   if (lapGelombang) {
-    const teks = document.querySelector('#lap-gelombang-teks')
-    if (teks) teks.textContent = 'Memproses ' + (file.type.startsWith('video') ? 'video' : 'foto') + '…'
     lapGelombang.hidden = false
+    lapProgres('Memproses ' + (file.type.startsWith('video') ? 'video' : 'foto') + '…', 0)
   }
   lapPesan('')
   try {
     const berkasVideo = TIPE_VIDEO.includes(file.type) || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name)
-    const lapor = pesan => {
-      const teks = document.querySelector('#lap-gelombang-teks')
-      if (teks) teks.textContent = pesan
+    const lapor = (pesan, bagian) => {
+      lapProgres(pesan, bagian)
     }
-    const media = berkasVideo ? await siapkanVideo(file, lapor) : await loadImageFile(file)
+    const saatTahap = tahap => {
+      if (!lapGelombang) return
+      lapGelombang.hidden = tahap === 'potong' || tahap === 'audio'
+      if (tahap === 'muat' || tahap === 'susun') lapProgres('', 0)
+    }
+    const media = berkasVideo ? await siapkanVideo(file, lapor, saatTahap) : await loadImageFile(file)
     lepasVideo(photos[slot - 1])
     photos[slot - 1] = media
     namaMediaLap[slot - 1] = file.name
