@@ -23,7 +23,7 @@ const tombolDetail = document.querySelector('#toggle-detail')
 const bagianAset = {
   logo: 'template', title: 'jenis', extra: 'jenis', banner: 'jenis', agency: 'jenis',
   cause: 'penyebab', areas: 'penyebab', schedule: 'mulai', advice: 'imbauan',
-  socials: 'sosial', photos: 'media'
+  socials: 'sosial', photos: 'media', photos2: 'media'
 }
 
 /* Hanya satu bagian yang tampil; chips di kepala popup untuk berpindah bagian. */
@@ -593,16 +593,23 @@ function registerPosterBlock(id, name, decorative = false) {
 for (const [id, name] of Object.entries(movableLabels)) registerPosterBlock(id, name)
 for (const layer of decorationLayers) registerPosterBlock(layer.id, layer.name || decorationNames[layer.type], true)
 
-/* Blok Media pekerjaan tidak lewat renderBlock, jadi bulatan ukurannya dibuat terpisah. */
-const mediaGrip = document.createElement('span')
-mediaGrip.className = 'poster-resize'
-mediaGrip.hidden = true
-mediaGrip.setAttribute('role', 'button')
-mediaGrip.setAttribute('aria-label', 'Ubah ukuran media pekerjaan')
-mediaGrip.tabIndex = 0
-posterWrap.append(mediaGrip)
-let mediaGripInfo = null
-;(function pasangGripMedia() {
+/* Blok Media pekerjaan tidak lewat renderBlock, jadi bulatan ukurannya dibuat terpisah.
+   Dua media = dua bulatan: masing-masing mengubah ukuran medianya sendiri. */
+function buatGripMedia(label) {
+  const grip = document.createElement('span')
+  grip.className = 'poster-resize'
+  grip.hidden = true
+  grip.setAttribute('role', 'button')
+  grip.setAttribute('aria-label', 'Ubah ukuran ' + label)
+  grip.tabIndex = 0
+  posterWrap.append(grip)
+  return grip
+}
+const mediaGrip = buatGripMedia('media pekerjaan 1')
+const mediaGrip2 = buatGripMedia('media pekerjaan 2')
+let mediaGripInfo = [null, null]
+function pasangGripMedia(grip, index) {
+  const kunci = index === 0 ? 'photos' : 'photos2'
   let tarik = null
   const selesai = () => {
     if (!tarik) return
@@ -612,46 +619,48 @@ let mediaGripInfo = null
     if (typeof syncLayerSize === 'function') syncLayerSize()
     save()
   }
-  mediaGrip.addEventListener('pointerdown', event => {
-    if (!mediaGripInfo || event.button !== 0 || lockedLayers.has('photos')) return
+  grip.addEventListener('pointerdown', event => {
+    const info = mediaGripInfo[index]
+    if (!info || event.button !== 0 || lockedLayers.has(kunci)) return
     event.preventDefault()
     event.stopPropagation()
     mulaiTarikUkuran()
     tarik = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
-      w: mediaGripInfo.w, h: mediaGripInfo.h,
-      awalW: mediaGripInfo.awalW, awalH: mediaGripInfo.awalH,
+      w: info.w, h: info.h, awalW: info.awalW, awalH: info.awalH,
       skala: skalaTarik(), akhirW: -1, akhirH: -1
     }
     document.body.classList.add('tarik-ukuran')
-    try { mediaGrip.setPointerCapture(event.pointerId) } catch {}
+    try { grip.setPointerCapture(event.pointerId) } catch {}
   })
-  mediaGrip.addEventListener('pointermove', event => {
+  grip.addEventListener('pointermove', event => {
     if (!tarik || event.pointerId !== tarik.id) return
     const pctW = Math.round(tarik.awalW * Math.max(8, tarik.w + (event.clientX - tarik.x) * tarik.skala) / tarik.w)
     const pctH = Math.round(tarik.awalH * Math.max(8, tarik.h + (event.clientY - tarik.y) * tarik.skala) / tarik.h)
     if (pctW === tarik.akhirW && pctH === tarik.akhirH) return
     tarik.akhirW = pctW
     tarik.akhirH = pctH
-    aturUkuranBlok('photos', 'w', pctW)
-    aturUkuranBlok('photos', 'h', pctH)
+    aturUkuranBlok(kunci, 'w', pctW)
+    aturUkuranBlok(kunci, 'h', pctH)
     jadwalkanRender()
   })
-  mediaGrip.addEventListener('pointerup', selesai)
-  mediaGrip.addEventListener('pointercancel', selesai)
-  mediaGrip.addEventListener('lostpointercapture', selesai)
-  mediaGrip.addEventListener('keydown', event => {
+  grip.addEventListener('pointerup', selesai)
+  grip.addEventListener('pointercancel', selesai)
+  grip.addEventListener('lostpointercapture', selesai)
+  grip.addEventListener('keydown', event => {
     const langkah = event.shiftKey ? 15 : 5
     const arah = { ArrowRight: [langkah, 0], ArrowLeft: [-langkah, 0], ArrowDown: [0, langkah], ArrowUp: [0, -langkah] }[event.key]
-    if (!arah || lockedLayers.has('photos')) return
+    if (!arah || lockedLayers.has(kunci)) return
     event.preventDefault()
-    const ukuran = ukuranBlok('photos')
-    aturUkuranBlok('photos', 'w', ukuran.w + arah[0])
-    aturUkuranBlok('photos', 'h', ukuran.h + arah[1])
+    const ukuran = ukuranBlok(kunci)
+    aturUkuranBlok(kunci, 'w', ukuran.w + arah[0])
+    aturUkuranBlok(kunci, 'h', ukuran.h + arah[1])
     render()
     save()
   })
-})()
+}
+pasangGripMedia(mediaGrip, 0)
+pasangGripMedia(mediaGrip2, 1)
 
 function posterBlockLimits(width, height) {
   const extraX = layoutWidth - width
@@ -1338,32 +1347,36 @@ function render() {
   }
 
   const footerTop = height / posterScale - footerHeight - 31
-  photoDrag.hidden = !photoCount || hiddenLayers.has('photos')
-  photoDrag2.hidden = photoCount < 2 || hiddenLayers.has('photos')
-  mediaGrip.hidden = photoDrag.hidden || lockedLayers.has('photos') || selectedDecorationId !== 'photos'
-  mediaGripInfo = null
+  const fotoTampil = !hiddenLayers.has('photos')
+  photoDrag.hidden = !photoCount || !fotoTampil
+  photoDrag2.hidden = photoCount < 2 || !fotoTampil
+  mediaGrip.hidden = true
+  mediaGrip2.hidden = true
+  mediaGripInfo = [null, null]
   docBounds = null
   docBoundsList = []
   if (!photoDrag.hidden) {
-    const ukuranFoto = ukuranBlok('photos')
-    const lebarTotal = Math.round(docWidth * ukuranFoto.w / 100)
-    const tinggiFoto = Math.round(photoHeight * ukuranFoto.h / 100)
-    const docHeight = tinggiFoto + 35
-    /* Dua media = dua blok terpisah; masing-masing bisa digeser sendiri. */
-    const lebarBlok = photoCount === 2 ? Math.round((lebarTotal - 18) / 2) : lebarTotal
-    const maxX = LW - lebarBlok - 48
-    const maxY = footerTop - docHeight - 12
+    /* Dua media = dua blok mandiri: ukuran media 1 ('photos') dan media 2 ('photos2') terpisah. */
+    const ukuranFoto = [ukuranBlok('photos'), ukuranBlok('photos2')]
+    const dasarLebar = photoCount === 2 ? Math.round((docWidth - 18) / 2) : docWidth
     const defaultY = wide ? geo.bodyBottom + 12
       : blocks.areas.y + 196 + areaHeight + shift + spacing * 3 + adviceSpace
     const geser = (nilai, bawaan, batasAwal, batasAkhir) =>
       Math.max(batasAwal, Math.min(batasAkhir, nilai === '' || nilai === undefined ? bawaan : Number(nilai)))
+    let kiri = 120
     for (let index = 0; index < photoCount; index++) {
+      const lebar = Math.max(60, Math.round(dasarLebar * ukuranFoto[index].w / 100))
+      const tinggi = Math.max(50, Math.round(photoHeight * ukuranFoto[index].h / 100))
+      const docHeight = tinggi + 35
+      const maxX = LW - lebar - 48
+      const maxY = footerTop - docHeight - 12
       const kunciX = index === 0 ? f.docX : f.docX2
       const kunciY = index === 0 ? f.docY : f.docY2
-      const bawaanX = 120 + index * (lebarBlok + 18)
+      const bawaanX = index === 0 ? 120 : kiri
       const x = geser(kunciX, bawaanX, 48, maxX)
       const y = geser(kunciY, defaultY, 24, maxY)
-      docBoundsList.push({ x, y, width: lebarBlok, height: docHeight, maxX, maxY, index })
+      docBoundsList.push({ x, y, width: lebar, height: docHeight, maxX, maxY, index, tinggi })
+      kiri = x + lebar + 18
     }
     docBounds = docBoundsList[0]
     drawDocHeading(docBounds.x, docBounds.y, repair, accent)
@@ -1379,12 +1392,21 @@ function render() {
     }
     tempatkan(photoDrag, docBoundsList[0])
     tempatkan(photoDrag2, docBoundsList[1])
-    const kotakUkuran = docBoundsList[docBoundsList.length - 1]
-    if (!mediaGrip.hidden && kotakUkuran) {
-      mediaGrip.style.left = (offset + (kotakUkuran.x + kotakUkuran.width) * posterScale) / canvas.width * 100 + '%'
-      mediaGrip.style.top = (kotakUkuran.y + kotakUkuran.height) * posterScale / height * 100 + '%'
-      mediaGripInfo = { w: Math.max(24, kotakUkuran.width), h: Math.max(12, tinggiFoto), awalW: ukuranFoto.w, awalH: ukuranFoto.h }
-    }
+    const gripMedia = [mediaGrip, mediaGrip2]
+    docBoundsList.forEach((kotak, index) => {
+      const grip = gripMedia[index]
+      if (!grip) return
+      const kunci = index === 0 ? 'photos' : 'photos2'
+      const tampil = selectedDecorationId === kunci && !lockedLayers.has(kunci)
+      grip.hidden = !tampil
+      if (!tampil) return
+      grip.style.left = (offset + (kotak.x + kotak.width) * posterScale) / canvas.width * 100 + '%'
+      grip.style.top = (kotak.y + kotak.height) * posterScale / height * 100 + '%'
+      mediaGripInfo[index] = {
+        id: kunci, w: Math.max(24, kotak.width), h: Math.max(12, kotak.tinggi),
+        awalW: ukuranFoto[index].w, awalH: ukuranFoto[index].h
+      }
+    })
   }
   const ukuranSosial = kotakBlok('socials', IW, footerHeight)
   const sosialTayang = socialTampil()
@@ -1461,6 +1483,11 @@ function update() {
   }
   syncConditionalFields()
   const count = Number(form.elements.photoLayout.value)
+  /* Panel Layer perlu baris kedua saat media berjumlah dua. */
+  if (update.jumlahMedia !== count) {
+    update.jumlahMedia = count
+    showLayerPanel()
+  }
   document.querySelector('#doc-position').hidden = !count
   for (const [index, row] of photoRows.entries()) row.hidden = index >= count
   showPresetLayouts()
@@ -2147,13 +2174,13 @@ const asetBerhuruf = new Set(['title', 'extra', 'agency', 'banner', 'cause', 'sc
   'areas', 'advice', 'socials', 'photos', 'documentation'])
 
 /* Aset yang punya kotak (kartu/tabel) sehingga lebar/tingginya bisa diatur. */
-const asetBerkotak = new Set(['cause', 'schedule', 'areas', 'advice', 'photos', 'socials'])
+const asetBerkotak = new Set(['cause', 'schedule', 'areas', 'advice', 'photos', 'photos2', 'socials'])
 /* Warna kotak bawaan desain, dipakai saat pengguna belum memilih warna. */
 const WARNA_KOTAK_BAWAAN = {
   cause: '#fff0bb', advice: '#fff0bb', schedule: '#ffffff',
-  areas: '#ffffff', photos: '#e9f4fe', socials: '#082137'
+  areas: '#ffffff', photos: '#e9f4fe', photos2: '#e9f4fe', socials: '#082137'
 }
-const labelAset = { ...movableLabels, photos: 'Media dokumentasi' }
+const labelAset = { ...movableLabels, photos: 'Media dokumentasi 1', photos2: 'Media dokumentasi 2' }
 
 function showDecorationStatus(message) {
   decorationStatus.hidden = !message
@@ -2164,8 +2191,10 @@ function showDecorationStatus(message) {
 function syncLayerSize() {
   const id = selectedDecorationId
   const hiasan = decorationLayers.find(layer => layer.id === id)
-  const nama = hiasan ? (hiasan.name || decorationNames[hiasan.type])
+  const namaDasar = hiasan ? (hiasan.name || decorationNames[hiasan.type])
     : (id && Object.hasOwn(labelAset, id) ? labelAset[id] : '')
+  /* Satu media cukup disebut "Media dokumentasi"; dua media diberi nomor. */
+  const nama = id === 'photos' && Number(form.elements.photoLayout.value) !== 2 ? 'Media dokumentasi' : namaDasar
   const bisa = !!nama && (!!hiasan || asetBerkotak.has(id))
   const terkunci = !!id && lockedLayers.has(id)
   const ukuran = id ? ukuranBlok(id) : { w: 100, h: 100 }
@@ -2201,7 +2230,10 @@ function syncLayerSize() {
 
 function showLayerPanel() {
   layerList.replaceChildren()
-  const fixed = [['artwork', 'Ilustrasi dan latar gambar'], ...Object.entries(movableLabels), ['photos', 'Media dokumentasi']]
+  const duaMedia = Number(form.elements.photoLayout.value) === 2
+  const fixed = [['artwork', 'Ilustrasi dan latar gambar'], ...Object.entries(movableLabels),
+    ['photos', duaMedia ? 'Media dokumentasi 1' : 'Media dokumentasi']]
+  if (duaMedia) fixed.push(['photos2', 'Media dokumentasi 2'])
   for (const [id, name] of fixed) addLayerRow(id, name)
   for (const layer of [...decorationLayers].reverse()) {
     addLayerRow(layer.id, layer.name || decorationNames[layer.type], layer)
@@ -2215,7 +2247,7 @@ const kolomEdit = {
   areas: 'area', advice: 'adviceTitle', photos: 'photoLayout'
 }
 /* Wilayah memakai textarea tersembunyi; tujuan gulirnya wadah editor wilayah. */
-const wadahEdit = { areas: '.locations', socials: '.acc[data-acc="sosial"]', photos: '.acc[data-acc="media"]',
+const wadahEdit = { areas: '.locations', socials: '.acc[data-acc="sosial"]', photos: '.acc[data-acc="media"]', photos2: '.acc[data-acc="media"]',
   cause: '.acc[data-acc="penyebab"]', advice: '.acc[data-acc="imbauan"]' }
 
 function pilihAset(id) {
