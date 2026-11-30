@@ -4591,11 +4591,10 @@ function bangunTemplateLapangan() {
     label.textContent = pilihan.semua ? dasar + ' (semua tatanan)' : dasar
   }
   if (!daftar.length) {
+    /* Jangan tampilkan paragraf panjang yang menutupi layar; cukup penanda kecil. */
     const kosong = document.createElement('span')
     kosong.className = 'lap-kosong'
-    kosong.textContent = 'Belum ada tatanan tersimpan untuk ' +
-      (media ? media + ' media.' : 'poster tanpa media.') +
-      ' Simpan dulu lewat tombol Tatanan di tampilan desktop.'
+    kosong.textContent = 'Belum ada tatanan'
     lapTemplateEl.append(kosong)
     return
   }
@@ -4792,6 +4791,25 @@ document.querySelector('#lap-kembali-ukuran')?.addEventListener('click', () => l
 
 document.querySelector('#lap-finish')?.addEventListener('click', () => {
   lapTampilkan(4)
+})
+
+document.querySelector('#lap-simpan-tatanan')?.addEventListener('click', () => {
+  const nama = 'Lapangan ' + (savedLayouts.length + 1) + ' — ' + (labelUkuran[posterSize] || posterSize)
+  const layout = buatTatanan(nama)
+  const next = [...savedLayouts, layout]
+  if (!storeLocal(savedLayoutsKey, next)) {
+    lapPesan('Penyimpanan browser penuh. Hapus tatanan lama dulu.')
+    return
+  }
+  savedLayouts = next
+  tatananAktifId = layout.id
+  if (typeof renderTatananPopup === 'function') renderTatananPopup()
+  if (typeof showSavedLayouts === 'function') showSavedLayouts(layout.id)
+  if (typeof showPresetLayouts === 'function') showPresetLayouts()
+  lapHalamanTemplate = 0
+  bangunTemplateLapangan()
+  const status = document.querySelector('#status')
+  if (status) status.textContent = 'Tatanan "' + nama + '" disimpan.'
 })
 
 document.querySelector('#lap-ubah-data')?.addEventListener('click', () => {
