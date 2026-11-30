@@ -4406,7 +4406,7 @@ for (const tombol of document.querySelectorAll('#lap-jumlah-media .lap-chip')) {
   })
 }
 
-for (const tombol of document.querySelectorAll('#lap-slot [data-slot]')) {
+for (const tombol of document.querySelectorAll('.lap-slot [data-slot]')) {
   tombol.addEventListener('click', () => {
     lapSlotAktif = Number(tombol.dataset.slot)
     if (!lapFileInput) return

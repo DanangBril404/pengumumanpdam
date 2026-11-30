@@ -350,6 +350,9 @@ body.mode-lapangan{padding-bottom:96px}
 .lap-edit-imbauan[hidden]{display:none}
 .lap-edit-imbauan textarea{font-size:14px}
 .lap-teks{white-space:pre-line}
+
+/* Input file tersembunyi tapi tetap bisa dipicu (display:none diblokir iOS) */
+.lap-file{position:fixed;left:-9999px;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -509,7 +512,7 @@ body.mode-lapangan{padding-bottom:96px}
 <div class="lap-gelombang" id="lap-gelombang" hidden><span></span><span></span><span></span><p id="lap-gelombang-teks">Memproses media…</p></div>
 <p class="lap-peringatan" id="lap-peringatan" hidden></p>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-3" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-3" type="button">Lanjut</button></div>
-<input id="lap-file" type="file" accept="image/*,video/*" hidden>
+<input id="lap-file" class="lap-file" type="file" accept="image/*,video/*" aria-hidden="true" tabindex="-1">
 </section>
 <section class="lap-panel" id="lap-4" hidden>
 <h2>Desain poster</h2>
@@ -518,4 +521,4 @@ body.mode-lapangan{padding-bottom:96px}
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi"><button class="btn" id="lap-ubah-data" type="button">Ubah data</button><button class="btn primary" id="lap-unduh" type="button">Unduh PNG</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202d"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261202e"></script></body></html>
