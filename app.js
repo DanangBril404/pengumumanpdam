@@ -2210,9 +2210,6 @@ document.querySelector('#sesuaikan-banner-latar')?.addEventListener('click', () 
 /* Tampilkan keadaan awal tombol warna banner. */
 perbaruiBanner()
 
-/* Ambil tatanan dari server supaya desktop & ponsel memakai daftar yang sama. */
-muatTatananServer()
-
 /* ---------- Sumber gradasi banner ---------- */
 const gradasiModeInput = document.querySelector('#gradasi-mode')
 const gradasiAtasInput = document.querySelector('#gradasi-atas')
@@ -2971,13 +2968,19 @@ function isiTatananServer(layout) {
   }
 }
 
-async function kirimTatananServer(layout) {
+async function kirimTatananServer(layout, tanpaMedia = false) {
+  const isi = isiTatananServer(layout)
+  if (tanpaMedia) delete isi.body.media
   try {
     const jawab = await fetch(tatananApi, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(isiTatananServer(layout))
+      body: JSON.stringify(isi)
     })
+    if (jawab.status === 413 && !tanpaMedia) {
+      /* Terlalu besar karena foto ikut tersimpan — kirim ulang tanpa media. */
+      return kirimTatananServer(layout, true)
+    }
     const hasil = await jawab.json().catch(() => ({}))
     if (!jawab.ok || !hasil.ok) throw new Error(hasil.pesan || 'Server menolak tatanan.')
     if (modeLapangan) bangunTemplateLapangan()
@@ -2985,6 +2988,26 @@ async function kirimTatananServer(layout) {
   } catch (galat) {
     mediaStatus.textContent = 'Tersimpan di perangkat ini, tetapi gagal ke server: ' + galat.message
     return false
+  }
+}
+
+/* Unggah semua tatanan yang ada di perangkat ini ke server (dipanggil manual). */
+async function sinkronkanSemuaTatanan() {
+  const status = document.querySelector('#tatanan-status')
+  if (!savedLayouts.length) {
+    if (status) { status.hidden = false; status.textContent = 'Belum ada tatanan di perangkat ini untuk disinkronkan.' }
+    return
+  }
+  if (status) { status.hidden = false; status.textContent = 'Mengunggah ' + savedLayouts.length + ' tatanan…' }
+  let berhasil = 0
+  for (const layout of savedLayouts) {
+    if (await kirimTatananServer(layout)) berhasil += 1
+  }
+  await muatTatananServer()
+  if (status) {
+    status.hidden = false
+    status.textContent = 'Sinkron selesai: ' + berhasil + ' dari ' + savedLayouts.length +
+      ' tatanan tersimpan di server.'
   }
 }
 
@@ -4128,6 +4151,10 @@ function bukaPopupTatanan(buka = true) {
 }
 
 tombolBukaTatanan?.addEventListener('click', () => bukaPopupTatanan(panelTatanan?.dataset.buka !== 'true'))
+document.querySelector('#sinkron-tatanan')?.addEventListener('click', () => {
+  sinkronkanSemuaTatanan()
+})
+
 document.querySelector('#tutup-tatanan')?.addEventListener('click', () => bukaPopupTatanan(false))
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return
@@ -4943,3 +4970,6 @@ document.querySelector('#lap-unduh-data')?.addEventListener('click', () => {
 })
 
 if (modeLapangan) aturModeLapangan(true)
+
+/* ---------- Ambil tatanan dari server (dijalankan setelah semua definisi siap) ---------- */
+muatTatananServer()
