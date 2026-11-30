@@ -2102,6 +2102,7 @@ bannerPhotoUpload.addEventListener('change', async () => {
   }
   showPhotoGallery()
   tampilStatusFoto([ditambah ? ditambah + ' banner foto tersimpan dan langsung dipakai.' : '', pesan].filter(Boolean).join(' '))
+  if (typeof bangunBannerLapangan === 'function') bangunBannerLapangan()
 })
 
 daftarkanBannerFoto()
@@ -4376,6 +4377,9 @@ function lapTampilkan(n) {
     lapPindahPoster(true)
     render()
     bangunTemplateLapangan()
+  } else if (n === 3) {
+    lapPindahPoster(false)
+    if (typeof bangunBannerLapangan === 'function') bangunBannerLapangan()
   } else {
     lapPindahPoster(false)
   }
@@ -4712,6 +4716,86 @@ function daftarTatananLapangan() {
   const tanpaUkuran = cocokMedia.filter(item => !item.size)
   const daftar = ketat.length ? ketat : tanpaUkuran
   return { daftar, semua: false }
+}
+
+
+/* ---------- Banner di popup media mode lapangan ---------- */
+let lapBannerKategori = 'animasi'
+
+function bangunBannerLapangan() {
+  const pilih = document.querySelector('#lap-banner-pilih')
+  const daftar = document.querySelector('#lap-banner-daftar')
+  const info = document.querySelector('#lap-banner-info')
+  const thumb = document.querySelector('#lap-banner-thumb')
+  if (!pilih || !daftar) return
+  for (const tombol of pilih.querySelectorAll('[data-banner]')) {
+    const aktif = tombol.dataset.banner === lapBannerKategori
+    tombol.setAttribute('aria-pressed', String(aktif))
+    tombol.classList.toggle('aktif', aktif)
+  }
+  daftar.hidden = false
+  daftar.replaceChildren()
+  const mauFoto = lapBannerKategori === 'foto'
+  for (const [id, backdrop] of Object.entries(backdrops)) {
+    const foto = backdrop.kind === 'foto'
+    if (mauFoto !== foto) continue
+    const tile = document.createElement('button')
+    tile.type = 'button'
+    tile.className = 'lap-banner-tile'
+    tile.title = backdrop.name
+    tile.setAttribute('aria-pressed', String(id === template))
+    tile.setAttribute('aria-label', 'Pakai banner ' + backdrop.name)
+    if (backdrop.art) {
+      const gambar = document.createElement('img')
+      gambar.src = backdrop.art
+      gambar.alt = ''
+      gambar.addEventListener('error', () => gambar.remove())
+      tile.append(gambar)
+    } else {
+      const warna = document.createElement('span')
+      warna.style.cssText = 'display:block;width:100%;height:100%;background:linear-gradient(135deg,' +
+        (backdrop.colors && backdrop.colors[0] || '#0b2c4d') + ',' +
+        (backdrop.colors && backdrop.colors[1] || '#0f8ac1') + ')'
+      tile.append(warna)
+    }
+    tile.addEventListener('click', () => {
+      selectBuiltin(id)
+      bangunBannerLapangan()
+    })
+    daftar.append(tile)
+  }
+  if (!daftar.children.length) {
+    const kosong = document.createElement('span')
+    kosong.className = 'lap-kosong'
+    kosong.textContent = mauFoto ? 'Belum ada banner foto — pakai Upload Banner.' : 'Belum ada banner animasi.'
+    daftar.append(kosong)
+  }
+  const aktif = backdrops[template]
+  if (info) info.textContent = 'Banner: ' + (aktif ? aktif.name : '—')
+  if (thumb) {
+    thumb.replaceChildren()
+    if (aktif && aktif.art) {
+      const gambar = document.createElement('img')
+      gambar.src = aktif.art
+      gambar.alt = ''
+      thumb.append(gambar)
+      thumb.hidden = false
+    } else {
+      thumb.hidden = true
+    }
+  }
+}
+
+for (const tombol of document.querySelectorAll('#lap-banner-pilih [data-banner]')) {
+  tombol.addEventListener('click', () => {
+    const jenis = tombol.dataset.banner
+    if (jenis === 'upload') {
+      document.querySelector('#upload-banner-photo')?.click()
+      return
+    }
+    lapBannerKategori = jenis
+    bangunBannerLapangan()
+  })
 }
 
 function bangunTemplateLapangan() {

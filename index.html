@@ -408,6 +408,15 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 .lap-terima[hidden]{display:none}
 .lap-slot.terisi{border-color:#7ed0a3;background:#f1fdf7}
 .lap-slot.terisi .lap-nama{color:#166534}
+
+.lap-banner{margin-top:12px;padding-top:10px;border-top:1px dashed #b9dced;display:grid;gap:8px}
+.lap-banner-daftar{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px}
+.lap-banner-tile{flex:0 0 auto;width:64px;height:64px;border-radius:10px;overflow:hidden;border:2px solid #cfe6f2;
+  background:#eaf6fd;padding:0;cursor:pointer;position:relative}
+.lap-banner-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.lap-banner-tile[aria-pressed="true"]{border-color:#0f8ac1;box-shadow:0 0 0 2px #0f8ac144}
+.lap-banner-kini{display:flex;align-items:center;gap:9px}
+.lap-banner-kini .lap-thumb{width:46px;height:46px}
 </style>
 </head>
 <body>
@@ -579,6 +588,12 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 <div class="lap-slot-isi"><div class="lap-thumb" id="lap-thumb-2" hidden></div>
 <div class="lap-slot-info"><p class="lap-terima" id="lap-terima-2" hidden>✓ Foto sudah diterima</p><p class="lap-nama" id="lap-nama-2">Belum ada media</p></div></div>
 <button class="btn primary" type="button" data-slot="2" data-kamera="1" id="lap-kamera-2">📷 Rekam / foto di lokasi</button><button class="btn" type="button" data-slot="2" data-kamera="0" id="lap-galeri-2">Pilih dari galeri</button></div>
+<div class="lap-banner" id="lap-banner">
+<strong>Banner</strong>
+<div class="lap-pilihan" id="lap-banner-pilih"><button class="lap-chip" type="button" data-banner="animasi" aria-pressed="false">Banner Animasi</button><button class="lap-chip" type="button" data-banner="foto" aria-pressed="false">Banner Foto</button><button class="lap-chip" type="button" data-banner="upload" aria-pressed="false">Upload Banner</button></div>
+<div class="lap-banner-daftar" id="lap-banner-daftar" hidden></div>
+<div class="lap-banner-kini" id="lap-banner-kini"><span class="lap-thumb" id="lap-banner-thumb" hidden></span><p class="lap-nama" id="lap-banner-info">Banner: —</p></div>
+</div>
 <div class="lap-gelombang" id="lap-gelombang" hidden><span></span><span></span><span></span><p id="lap-gelombang-teks">Memproses media…</p></div>
 <p class="lap-peringatan" id="lap-peringatan" hidden></p>
 <div class="lap-aksi"><button class="btn" id="lap-kembali-3" type="button">Kembali</button><button class="btn primary" id="lap-lanjut-3" type="button">Lanjut</button></div>
@@ -600,4 +615,4 @@ body.mode-lapangan .snap-guide,body.mode-lapangan .poster-handle,body.mode-lapan
 </div>
 <div id="lapangan-bar" hidden><div class="lap-bar-isi"><div class="lap-bar-label" id="lap-bar-label">Tatanan tersimpan</div><div class="lap-template" id="lap-template"></div>
 <div class="lap-aksi lap-aksi-kecil"><button class="btn btn-kecil" id="lap-ubah-data" type="button">Ubah data</button><button class="btn btn-kecil primary" id="lap-unduh" type="button">Unduh Gambar</button></div></div></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203e"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261203f"></script></body></html>
