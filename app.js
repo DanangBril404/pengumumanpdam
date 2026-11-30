@@ -2951,6 +2951,10 @@ async function pakaiTatanan(id) {
 
 /* ---------- Sinkronisasi tatanan ke server: desktop membuat, ponsel memakai ---------- */
 const tatananApi = '/api/tatanan'
+const belumTerunggah = new Set()
+let sidikTatanan = ''
+let sinkronJalan = false
+let tatananPernahSinkron = localStorage.getItem('kabar-air-tatanan-terunggah') === '1'
 
 function isiTatananServer(layout) {
   const salinan = { ...layout }
@@ -2983,9 +2987,11 @@ async function kirimTatananServer(layout, tanpaMedia = false) {
     }
     const hasil = await jawab.json().catch(() => ({}))
     if (!jawab.ok || !hasil.ok) throw new Error(hasil.pesan || 'Server menolak tatanan.')
+    belumTerunggah.delete(layout.id)
     if (modeLapangan) bangunTemplateLapangan()
     return true
   } catch (galat) {
+    belumTerunggah.add(layout.id)
     mediaStatus.textContent = 'Tersimpan di perangkat ini, tetapi gagal ke server: ' + galat.message
     return false
   }
@@ -3017,7 +3023,10 @@ async function hapusTatananServer(id) {
   } catch {}
 }
 
-async function muatTatananServer() {
+/* Sinkron dua arah: tarik daftar dari server, unggah yang belum terkirim. */
+async function sinkronTatanan() {
+  if (sinkronJalan) return
+  sinkronJalan = true
   try {
     const jawab = await fetch(tatananApi, { cache: 'no-store' })
     if (!jawab.ok) return
@@ -3025,19 +3034,42 @@ async function muatTatananServer() {
     if (!hasil || !Array.isArray(hasil.tatanan)) return
     const dariServer = hasil.tatanan.map(item => Object.assign({},
       (item.body && typeof item.body === 'object') ? item.body : {},
-      { id: item.id, name: item.name, photos: Number(item.photos || 0), size: item.size || '' }))
+      {
+        id: item.id,
+        name: item.name,
+        photos: Number(item.photos || 0),
+        size: item.size || '',
+        diperbarui: item.updated || ''
+      }))
     const idServer = new Set(dariServer.map(item => item.id))
-    /* Tatanan yang baru ada di perangkat ini ikut diunggah sekali ke server. */
-    const lokalSaja = savedLayouts.filter(item => !idServer.has(item.id))
-    for (const item of lokalSaja) kirimTatananServer(item)
-    const gabung = [...dariServer, ...lokalSaja]
-    savedLayouts = gabung
-    storeLocal(savedLayoutsKey, gabung)
-    if (typeof renderTatananPopup === 'function') renderTatananPopup()
-    if (typeof showSavedLayouts === 'function') showSavedLayouts(tatananAktifId || '')
-    if (typeof showPresetLayouts === 'function') showPresetLayouts()
-    if (modeLapangan) bangunTemplateLapangan()
+    /* Sinkron pertama: seluruh tatanan lokal diunggah. Setelah itu hanya yang gagal terkirim. */
+    const perluKirim = savedLayouts.filter(item => !idServer.has(item.id) &&
+      (!tatananPernahSinkron || belumTerunggah.has(item.id)))
+    for (const item of perluKirim) {
+      belumTerunggah.add(item.id)
+      kirimTatananServer(item)
+    }
+    const gabung = [...dariServer, ...perluKirim]
+    const sidik = gabung.map(item => item.id + ':' + item.name + ':' + item.photos + ':' +
+      item.size + ':' + (item.diperbarui || '')).join('|')
+    if (sidik !== sidikTatanan) {
+      sidikTatanan = sidik
+      savedLayouts = gabung
+      storeLocal(savedLayoutsKey, gabung)
+      if (typeof renderTatananPopup === 'function') renderTatananPopup()
+      if (typeof showSavedLayouts === 'function') showSavedLayouts(tatananAktifId || '')
+      if (typeof showPresetLayouts === 'function') showPresetLayouts()
+      if (modeLapangan) bangunTemplateLapangan()
+    }
+    tatananPernahSinkron = true
+    localStorage.setItem('kabar-air-tatanan-terunggah', '1')
   } catch {}
+  finally { sinkronJalan = false }
+}
+
+/* Nama lama dipertahankan agar pemanggil lain tetap jalan. */
+function muatTatananServer() {
+  return sinkronTatanan()
 }
 
 function hapusTatanan(id) {
@@ -4892,26 +4924,6 @@ document.querySelector('#lap-finish')?.addEventListener('click', () => {
   lapTampilkan(4)
 })
 
-document.querySelector('#lap-simpan-tatanan')?.addEventListener('click', () => {
-  const nama = 'Lapangan ' + (savedLayouts.length + 1) + ' — ' + (labelUkuran[posterSize] || posterSize)
-  const layout = buatTatanan(nama)
-  const next = [...savedLayouts, layout]
-  if (!storeLocal(savedLayoutsKey, next)) {
-    lapPesan('Penyimpanan browser penuh. Hapus tatanan lama dulu.')
-    return
-  }
-  savedLayouts = next
-  tatananAktifId = layout.id
-  if (typeof renderTatananPopup === 'function') renderTatananPopup()
-  if (typeof showSavedLayouts === 'function') showSavedLayouts(layout.id)
-  if (typeof showPresetLayouts === 'function') showPresetLayouts()
-  lapHalamanTemplate = 0
-  bangunTemplateLapangan()
-  kirimTatananServer(layout)
-  const status = document.querySelector('#status')
-  if (status) status.textContent = 'Tatanan "' + nama + '" disimpan.'
-})
-
 document.querySelector('#lap-ubah-data')?.addEventListener('click', () => {
   bangunPilihanLapangan()
   lapTampilkan(1)
@@ -4921,55 +4933,11 @@ document.querySelector('#lap-unduh')?.addEventListener('click', () => {
   document.querySelector('#download')?.click()
 })
 
-document.querySelector('#lap-unduh-data')?.addEventListener('click', () => {
-  /* Unduh data pengumuman + tatanan sebagai berkas JSON. */
-  const sekarang = new Date()
-  const dua = (n) => String(n).padStart(2, '0')
-  const cap = sekarang.getFullYear() + dua(sekarang.getMonth() + 1) + dua(sekarang.getDate()) + '-' +
-    dua(sekarang.getHours()) + dua(sekarang.getMinutes())
-  const media = photos.map((item, index) => {
-    if (!item) return null
-    if (item.tagName === 'VIDEO') return { jenis: 'video', nama: namaMediaLap[index] || '', sumber: null }
-    return { jenis: 'foto', nama: namaMediaLap[index] || '', sumber: item.src }
-  })
-  const isi = {
-    aplikasi: 'Kabar Air Studio',
-    dibuat: sekarang.toISOString(),
-    data: fields(),
-    tampilan: {
-      template,
-      posterSize,
-      posterWidth,
-      posterHeight,
-      posterHeightAuto: form.elements.posterHeightAuto ? form.elements.posterHeightAuto.checked : null,
-      photoLayout: form.elements.photoLayout.value,
-      magnetEnabled,
-      baseColor,
-      warnaBanner,
-      bannerMode,
-      gradasiMode,
-      gradasiAtas,
-      gradasiBawah,
-      fonts,
-      decorationLayers,
-      hiddenLayers: [...hiddenLayers],
-      posisiBlok: blockPositions
-    },
-    media
-  }
-  const blob = new Blob([JSON.stringify(isi, null, 2)], { type: 'application/json' })
-  const tautan = document.createElement('a')
-  tautan.href = URL.createObjectURL(blob)
-  tautan.download = 'pengumuman-' + cap + '.json'
-  document.body.append(tautan)
-  tautan.click()
-  tautan.remove()
-  setTimeout(() => URL.revokeObjectURL(tautan.href), 4000)
-  const status = document.querySelector('#status')
-  if (status) status.textContent = 'Data pengumuman diunduh sebagai ' + tautan.download
-})
 
 if (modeLapangan) aturModeLapangan(true)
 
-/* ---------- Ambil tatanan dari server (dijalankan setelah semua definisi siap) ---------- */
-muatTatananServer()
+/* ---------- Sinkron tatanan otomatis tiap 5 detik ---------- */
+sinkronTatanan()
+setInterval(() => {
+  if (!document.hidden) sinkronTatanan()
+}, 5000)
