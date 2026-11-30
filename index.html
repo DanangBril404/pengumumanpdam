@@ -165,6 +165,73 @@ header.topbar{position:sticky;top:0;z-index:30;background:#fff;box-shadow:0 1px 
 .tile span{font-size:8.5px;padding:1px 3px;line-height:1.1}
 .ornament-tile .tile{min-height:50px}
 .template-category+.template-category{margin-top:10px}
+
+/* ===== TEMA AIR: warna, latar, dan tabel aplikasi ===== */
+:root{--ink:#082a44;--muted:#4a6b86;--line:#cfe4f2;--blue:#0e6fd8;--wash:#eaf6fd;
+  --aqua:#12b8c9;--aqua-soft:#e6f8fb;--deep:#062a47;--ring:#7fd7e6;
+  --grad-blue:linear-gradient(135deg,#0b4d7a,#0e6fd8 55%,#12b8c9);
+  --grad-head:linear-gradient(135deg,#062a47,#0b4d7a 45%,#0e7fa8 78%,#12b8c9);}
+body{background:
+  radial-gradient(1200px 620px at 10% -12%,#d7effb 0%,transparent 62%),
+  radial-gradient(900px 520px at 102% -4%,#ddf6fa 0%,transparent 58%),
+  linear-gradient(180deg,#eef8fd 0%,#f8fcfe 46%,#e9f6fb 100%);
+  background-attachment:fixed;color:var(--ink)}
+*::-webkit-scrollbar{width:9px;height:9px}
+*::-webkit-scrollbar-track{background:#eef8fd}
+*::-webkit-scrollbar-thumb{background:#b7dced;border-radius:8px}
+*::-webkit-scrollbar-thumb:hover{background:#8fcde2}
+/* Kepala aplikasi: gradien air + garis aqua */
+header.topbar{background:var(--grad-head);border-bottom:0;color:#fff;box-shadow:inset 0 -3px 0 #12b8c9aa,0 10px 30px #062a4726}
+.topbar .mark{background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff45;color:#eafcff}
+.topbar .btn{background:#ffffff1f;border-color:#ffffff45;color:#fff}
+.topbar .btn:hover{background:#ffffff33}
+.topbar .zoom-controls output{color:#eaf7ff}
+.topbar .size{background:#ffffff1f;border-color:#ffffff45;color:#eaf7ff}
+/* Panel & kepala panel */
+.panel{background:linear-gradient(180deg,#ffffff,#f7fcff);border-color:#d7ebf6;box-shadow:0 12px 32px #0b4d7a12}
+.panel .head{background:var(--grad-head);color:#fff;border-bottom:0}
+.panel .head h2{color:#fff}
+.panel .head .btn{background:#ffffff26;border-color:#ffffff45;color:#fff}
+.panel .head .btn:hover{background:#ffffff3d}
+/* Tombol & isian */
+.btn{background:#fff;border-color:#cfe4f2;color:var(--ink);box-shadow:0 1px 2px #0b4d7a0f}
+.btn:hover{background:var(--aqua-soft);border-color:#9fdcea}
+.btn.primary{background:var(--grad-blue);border-color:#0b4d7a;color:#fff;box-shadow:0 6px 16px #0e6fd833}
+.btn.primary:hover{filter:brightness(1.07)}
+input,textarea,select{background:#fbfeff;border-color:#cbe3f1;border-radius:9px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--ring);outline-offset:1px;border-color:#8fd3e2}
+/* Tabel & daftar */
+.layer-panel{background:linear-gradient(180deg,#f7fcff,#eef8fd)}
+.layer-row{background:#fff;border-color:#d9ebf6;transition:background .12s}
+.layer-row:nth-child(even){background:#f4fbff}
+.layer-row:hover{background:#e8f7fc;border-color:#a9ddec}
+.layer-row[data-selected="true"]{background:linear-gradient(90deg,#e6f6ff,#f7fdff);border-color:#2f9fd6;box-shadow:inset 3px 0 0 #12b8c9}
+.layer-action:hover{background:#dff3fb}
+.social-item,.social-account,.preset-layout-item{background:#fff;border-color:#d9ebf6}
+.social-item:nth-child(even),.social-account:nth-child(even){background:#f4fbff}
+.social-item:hover,.social-account:hover{border-color:#a9ddec;background:#eaf8fd}
+.chip{background:#fff;border-color:#cfe4f2}
+.chip:hover{background:var(--aqua-soft);border-color:#9fdcea}
+.chip[aria-pressed="true"],.detail-tabs .chip[aria-pressed="true"]{background:var(--grad-blue);border-color:#0b4d7a;color:#fff;box-shadow:0 4px 12px #0e6fd826}
+/* Akordion & popup detail */
+.acc{border-color:#d9ebf6;background:#fff}
+.acc>summary:hover{background:linear-gradient(90deg,#eaf8fd,#f8fdff)}
+.acc[open]>summary{border-bottom-color:#d9ebf6}
+.panel-detail{background:linear-gradient(180deg,#ffffff,#f6fcff);border-color:#cfe4f2;box-shadow:0 24px 60px #062a4738}
+.panel-detail .head{background:var(--grad-head);color:#fff;border-bottom:0}
+.panel-detail .head h2,.panel-detail .head .detail-grip{color:#fff}
+.panel-detail .head .btn{background:#ffffff26;border-color:#ffffff45;color:#fff}
+.panel-detail .head .btn:hover{background:#ffffff3d}
+.detail-tabs{background:#f2fbff;border-bottom-color:#d7ebf6}
+/* Panggung pratinjau: nuansa air */
+.stage{background-color:#e8f6fd;
+  background-image:linear-gradient(180deg,#ecf9ff 0%,#ddf1fb 100%),radial-gradient(#a8d8ea 1px,transparent 1px);
+  background-size:100% 100%,15px 15px}
+.layer-size-tools,.tools{background:linear-gradient(180deg,#ffffff,#f4fbff)}
+.preset-layouts{background:linear-gradient(180deg,#f8fdff,#f1fafe)}
+/* Teks pendukung */
+.hint,.media-status{color:#5a7a93}
+footer{color:#5a7a93}
 </style>
 </head>
 <body>
@@ -269,4 +336,4 @@ header.topbar{position:sticky;top:0;z-index:30;background:#fff;box-shadow:0 1px 
 <footer id="status" role="status">Data awal adalah contoh. Periksa penyebab, jadwal, dan wilayah terdampak sebelum dibagikan.</footer>
 </main>
 <div class="modal-backdrop" id="social-backdrop" hidden><div class="modal" id="social-dialog" role="dialog" aria-modal="true" aria-labelledby="social-dialog-title"><div class="modal-head"><h2 id="social-dialog-title">Sosial media</h2><button class="btn icon-btn" id="close-social-dialog" type="button" aria-label="Tutup">✕</button></div><div class="modal-body"><div class="social-layout"><div class="social-pane"><h3>Tampilan di poster</h3><p class="hint">Centang yang ditampilkan, tarik untuk mengubah urutan gelembung.</p><div class="social-list" id="social-list"></div><label class="size-field"><span>Ukuran huruf <output id="social-font-value" for="social-font-size">100%</output></span><input id="social-font-size" type="range" min="70" max="150" step="5" value="100" aria-label="Ukuran huruf media sosial"></label><p class="hint">Besar/kecil kotak: tarik bulatan di sudut kanan-bawah gelembung Media sosial pada pratinjau.</p></div><div class="social-pane"><h3>Akun</h3><p class="hint">Tulis sendiri teks tiap akun (ketikan manual).</p><div class="social-accounts" id="social-accounts"></div></div></div><div class="modal-actions"><button class="btn" id="social-reset" type="button">Kembalikan bawaan</button><button class="btn primary" id="social-done" type="button">Selesai</button></div></div></div></div><div class="font-menu" id="font-menu" role="menu" aria-label="Pilih font" hidden></div>
-<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201h"></script></body></html>
+<script src="backgrounds.js?v=20261130u"></script><script src="social-icons.js?v=20261125a"></script><script src="repair.js?v=20261128c"></script><script src="decorations.js?v=20261125a"></script><script src="app.js?v=20261201i"></script></body></html>
