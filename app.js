@@ -1206,7 +1206,9 @@ function render() {
   layoutWidth = LW
   const naturalHeight = geo.naturalHeight
   posterScale = skalaBeku ? skalaBeku.scale : Math.max(0.3, Math.min(width / LW, height / naturalHeight))
-  const spacing = Math.floor(Math.max(0, height / posterScale - naturalHeight) / 4)
+  /* Isi tidak lagi direnggangkan: sisa ruang pada poster tinggi (Story) dipakai untuk
+     memusatkan seluruh isi, dan footer ditempel tepat di bawah isi. */
+  const spacing = 0
   const offset = (width - LW * posterScale) / 2
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
@@ -1233,8 +1235,17 @@ function render() {
     adviceHeight, adviceSpace, footerHeight, blocks, areaHeight } = geo
   const MID = Math.round(LW / 2)
   const docWidth = Math.round(IW * .882)
+  /* Poster tinggi (Story/Bebas tinggi): isi diletakkan di tengah secara vertikal. */
+  const isiBawah = geo.bodyBottom + geo.photoSpace
+  const kanvasLogis = height / posterScale
+  /* Hanya poster yang jauh lebih tinggi dari isinya (mis. Story) yang diubah;
+     Potrait/Persegi tetap seperti semula. */
+  const longgar = kanvasLogis - naturalHeight
+  const tinggiLebih = !wide && longgar > 120
+  const sisaBawah = Math.max(0, kanvasLogis - (isiBawah + footerHeight + 52))
+  const geserAtas = tinggiLebih ? Math.round(Math.min(sisaBawah / 2, kanvasLogis * .16)) : 0
   ctx.save()
-  ctx.translate(offset, 0)
+  ctx.translate(offset, geserAtas)
   ctx.scale(posterScale, posterScale)
   for (const layer of decorationLayers) {
     const image = layer.type === 'custom' ? decorationArtwork.get(layer.id) : null
@@ -1338,7 +1349,7 @@ function render() {
     renderBlock('areas', ar.x, ar.y, kr.w, kr.h,
       () => drawAreasBox(geo, ar.x, ar.y, kr.w, accent, bright, dark, kr.h, kolomWilayah))
     if (adviceSpace) {
-      const adviceY = ar.y + 94 + areaHeight
+      const adviceY = ar.y + 94 + areaHeight + spacing
       renderBlock('advice', adviceX, adviceY, ka.w, ka.h,
         () => drawAdvice(f, adviceX, adviceY, isiImbauan, adviceSize, ka.h, dark, ka.w, f.adviceTitle))
       ctx.translate(0, adviceSpace)
@@ -1346,7 +1357,10 @@ function render() {
     ctx.restore()
   }
 
-  const footerTop = height / posterScale - footerHeight - 31
+  /* Footer menempel di bawah isi (bukan di dasar kanvas) supaya tidak ada celah menggantung. */
+  const footerTop = tinggiLebih
+    ? Math.min(height / posterScale - footerHeight - 31, isiBawah + 52)
+    : height / posterScale - footerHeight - 31
   const fotoTampil = !hiddenLayers.has('photos')
   photoDrag.hidden = !photoCount || !fotoTampil
   photoDrag2.hidden = photoCount < 2 || !fotoTampil
@@ -1360,7 +1374,7 @@ function render() {
     const ukuranFoto = [ukuranBlok('photos'), ukuranBlok('photos2')]
     const dasarLebar = photoCount === 2 ? Math.round((docWidth - 18) / 2) : docWidth
     const defaultY = wide ? geo.bodyBottom + 12
-      : blocks.areas.y + 196 + areaHeight + shift + spacing * 3 + adviceSpace
+      : blocks.areas.y + 196 + areaHeight + shift + spacing + adviceSpace
     const geser = (nilai, bawaan, batasAwal, batasAkhir) =>
       Math.max(batasAwal, Math.min(batasAkhir, nilai === '' || nilai === undefined ? bawaan : Number(nilai)))
     let kiri = 120
@@ -1386,7 +1400,7 @@ function render() {
     const tempatkan = (tombol, kotak) => {
       if (!kotak) return
       tombol.style.left = (offset + kotak.x * posterScale) / canvas.width * 100 + '%'
-      tombol.style.top = kotak.y * posterScale / height * 100 + '%'
+      tombol.style.top = (geserAtas + kotak.y) * posterScale / height * 100 + '%'
       tombol.style.width = kotak.width * posterScale / canvas.width * 100 + '%'
       tombol.style.height = kotak.height * posterScale / height * 100 + '%'
     }
@@ -1401,7 +1415,7 @@ function render() {
       grip.hidden = !tampil
       if (!tampil) return
       grip.style.left = (offset + (kotak.x + kotak.width) * posterScale) / canvas.width * 100 + '%'
-      grip.style.top = (kotak.y + kotak.height) * posterScale / height * 100 + '%'
+      grip.style.top = (geserAtas + kotak.y + kotak.height) * posterScale / height * 100 + '%'
       mediaGripInfo[index] = {
         id: kunci, w: Math.max(24, kotak.width), h: Math.max(12, kotak.tinggi),
         awalW: ukuranFoto[index].w, awalH: ukuranFoto[index].h
@@ -2845,13 +2859,13 @@ function pasangGeserMedia(tombol, index) {
     if (!kotak || documentationDrag || event.button !== 0) return
     fotoBergerak = false
     documentationDrag = { id: event.pointerId, index, clientX: event.clientX, clientY: event.clientY, ...kotak }
-    tombol.setPointerCapture(event.pointerId)
+    try { tombol.setPointerCapture(event.pointerId) } catch {}
   })
   tombol.addEventListener('pointermove', event => {
     if (!documentationDrag || documentationDrag.id !== event.pointerId || documentationDrag.index !== index) return
     if (Math.abs(event.clientX - documentationDrag.clientX) > 3 || Math.abs(event.clientY - documentationDrag.clientY) > 3) fotoBergerak = true
     const scale = canvas.width / (canvas.getBoundingClientRect().width * posterScale)
-    const position = snapPosterPosition('photos',
+    const position = snapPosterPosition(index === 0 ? 'photos' : 'photos2',
       documentationDrag.x + (event.clientX - documentationDrag.clientX) * scale,
       documentationDrag.y + (event.clientY - documentationDrag.clientY) * scale, documentationDrag, {
         minX: 48, maxX: documentationDrag.maxX, minY: 24, maxY: documentationDrag.maxY
@@ -2863,7 +2877,7 @@ function pasangGeserMedia(tombol, index) {
     clearSnapGuides()
     save()
   })
-  tombol.addEventListener('click', () => { if (!fotoBergerak) pilihAset('photos') })
+  tombol.addEventListener('click', () => { if (!fotoBergerak) pilihAset(index === 0 ? 'photos' : 'photos2') })
   tombol.addEventListener('keydown', event => {
     const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
     const kotak = kotakMedia(index)
