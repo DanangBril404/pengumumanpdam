@@ -4704,10 +4704,14 @@ async function lapUnggah(file, slot) {
 /* Langkah 4: deretan tatanan tersimpan sesuai jumlah media (0 / 1 / 2), 7 per halaman + > */
 function daftarTatananLapangan() {
   const media = Number(form.elements.photoLayout.value) || 0
-  const cocok = savedLayouts.filter(item => Number(item.photos || 0) === media)
-  /* Bila belum ada tatanan untuk jumlah media ini, tampilkan semua tatanan tersimpan
-     supaya tombol nomor tetap bisa dipakai. */
-  return { daftar: cocok.length ? cocok : savedLayouts, semua: !cocok.length && savedLayouts.length > 0 }
+  const ukuran = posterSize
+  const cocokMedia = savedLayouts.filter(item => Number(item.photos || 0) === media)
+  /* Hanya tatanan dengan ukuran yang sedang dipakai (Potrait / Persegi / Story).
+     Tatanan lama yang belum menyimpan ukuran dipakai sebagai cadangan. */
+  const ketat = cocokMedia.filter(item => item.size === ukuran)
+  const tanpaUkuran = cocokMedia.filter(item => !item.size)
+  const daftar = ketat.length ? ketat : tanpaUkuran
+  return { daftar, semua: false }
 }
 
 function bangunTemplateLapangan() {
@@ -4718,14 +4722,16 @@ function bangunTemplateLapangan() {
   const daftar = pilihan.daftar
   const label = document.querySelector('#lap-bar-label')
   if (label) {
-    const dasar = media ? 'Tatanan tersimpan · ' + media + ' media' : 'Tatanan tersimpan · tanpa media'
-    label.textContent = pilihan.semua ? dasar + ' (semua tatanan)' : dasar
+    const dasar = (labelUkuran[posterSize] || 'Poster') + ' · ' +
+      (media ? media + ' media' : 'tanpa media')
+    label.textContent = 'Tatanan tersimpan · ' + dasar
   }
   if (!daftar.length) {
     /* Jangan tampilkan paragraf panjang yang menutupi layar; cukup penanda kecil. */
     const kosong = document.createElement('span')
     kosong.className = 'lap-kosong'
-    kosong.textContent = 'Belum ada tatanan'
+    kosong.textContent = 'Belum ada tatanan ' + (labelUkuran[posterSize] || '') +
+      (media ? ' ' + media + ' media' : '')
     lapTemplateEl.append(kosong)
     return
   }
